@@ -41,6 +41,6 @@ Rispetto alle fasi iniziali, la proposta anticipa tre cose: una dashboard essenz
 6. Codice nella cartella `personal-finance-manager` del repository `Claude-apps`.
 7. Prezzi dei titoli anche da servizi online.
 
-## Prima della 0.0.1
+## Stato della 0.0.1
 
-Verificare le versioni di Python e Git installate su Windows.
+Codice e test pronti. Da verificare su Windows: `installa.bat`, `test.bat`, `avvia.bat`, `crea_exe.bat` e avvio dell'eseguibile. Dopo la verifica: tag `pfm-v0.0.1`.

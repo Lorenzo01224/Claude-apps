@@ -1,0 +1,1 @@
+"""Accesso al database SQLite."""

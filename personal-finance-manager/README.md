@@ -8,7 +8,7 @@ Applicazione desktop per Windows per gestire le proprie finanze personali: conti
 
 ## Stato
 
-**Fase 1 - Progettazione.** Non esiste ancora codice applicativo. Architettura e regole di calcolo approvate il 4 dicembre 2026.
+**Versione 0.0.1 in verifica.** Il programma crea il database e apre una finestra senza funzioni. Architettura e regole di calcolo approvate il 4 dicembre 2026.
 
 ## Documentazione
 
@@ -21,7 +21,20 @@ Applicazione desktop per Windows per gestire le proprie finanze personali: conti
 
 ## Tecnologie
 
-Python 3.13, PySide6 (interfaccia), SQLite (database), Matplotlib (grafici), openpyxl (file Excel), pytest (test), PyInstaller (eseguibile).
+Python 3.14, PySide6 (interfaccia), SQLite (database), Matplotlib (grafici), openpyxl (file Excel), pytest (test), PyInstaller (eseguibile).
+
+## Come si usa (sviluppo)
+
+Servono Python 3.14 e, solo per installare, la connessione a internet. Dalla cartella `personal-finance-manager`, doppio clic su:
+
+| File | Cosa fa |
+|---|---|
+| `installa.bat` | Crea l'ambiente virtuale `.venv` e installa le librerie (la prima volta) |
+| `test.bat` | Esegue i test |
+| `avvia.bat` | Avvia il programma |
+| `crea_exe.bat` | Crea l'eseguibile di prova in `dist\PersonalFinanceManager\` |
+
+I dati finiscono in `%LOCALAPPDATA%\PersonalFinanceManager\`.
 
 ## Privacy
 

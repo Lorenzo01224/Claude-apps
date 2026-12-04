@@ -47,7 +47,7 @@ I file si creano quando servono, non tutti vuoti all'inizio. Il codice (nomi di 
 
 | Scelta | Perché | Alternativa scartata |
 |---|---|---|
-| Python 3.13 | Versione matura, supportata dalle librerie previste | L'ultima uscita: più rischio di incompatibilità |
+| Python 3.14 | Riceve ancora correzioni ordinarie ed è supportata da PySide6 e PyInstaller | 3.13: ormai solo correzioni di sicurezza. 3.15: appena uscita |
 | PySide6 con Qt Widgets | Tabelle e moduli solidi; lo stile si scrive in QSS, molto simile al CSS | Tkinter (limitato), QML (un altro linguaggio da imparare) |
 | `sqlite3` incluso in Python, SQL scritto a mano | Nessuna dipendenza, si impara cosa succede davvero | ORM come SQLAlchemy: potente ma un livello in più da capire |
 | Moduli `csv` e `openpyxl` per l'importazione | Controllo riga per riga, errori spiegabili, niente conversioni automatiche in numeri decimali approssimati | Pandas: indovina i tipi e usa i `float`. Rinviato ai report, se servirà |
