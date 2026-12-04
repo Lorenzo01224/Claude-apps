@@ -42,6 +42,9 @@ def show_unexpected_error(kind, error, traceback) -> None:
 
 
 def main() -> int:
+    # «--verifica»: avvia tutto, poi esce subito senza mostrare finestre.
+    # Serve a verifica.bat per controllare che l'eseguibile parta davvero.
+    self_check = "--verifica" in sys.argv
     application = QApplication(sys.argv)
     use_italian(application)
     paths = default_paths()
@@ -56,6 +59,8 @@ def main() -> int:
         schema_version = prepare_database(paths)
     except Exception as error:  # senza console l'errore va mostrato a video
         logging.exception("Avvio fallito")
+        if self_check:
+            return 1  # nessun messaggio a video: nessuno può chiuderlo
         QMessageBox.critical(None, "Impossibile avviare il programma", str(error))
         return 1
 
@@ -68,6 +73,8 @@ def main() -> int:
             paths.database,
             schema_version,
         )
+        if self_check:
+            return 0
         window.show()
         return application.exec()
     finally:

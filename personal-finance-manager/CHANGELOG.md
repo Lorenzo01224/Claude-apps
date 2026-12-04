@@ -10,6 +10,7 @@ Il formato segue il versionamento semantico.
 - Categorie iniziali (migrazione 002).
 - Lettura e scrittura degli importi in formato italiano, in centesimi interi.
 - Pulsanti standard in italiano; messaggio per gli errori imprevisti.
+- `verifica.bat` e opzione `--verifica` per controllare che l'eseguibile parta.
 
 ## [0.0.1] - 2026-12-04
 

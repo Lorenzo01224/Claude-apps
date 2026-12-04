@@ -7,10 +7,10 @@ cd /d "%~dp0"
   src\pfm\__main__.py || goto errore
 echo.
 echo Eseguibile creato in dist\PersonalFinanceManager\
-pause
+if not "%~1"=="nopause" pause
 exit /b 0
 :errore
 echo.
 echo ERRORE: copia il testo qui sopra e invialo a Claude.
-pause
+if not "%~1"=="nopause" pause
 exit /b 1

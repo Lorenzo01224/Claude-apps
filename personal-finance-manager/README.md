@@ -33,6 +33,7 @@ Servono Python 3.14 e, solo per installare, la connessione a internet. Dalla car
 | `test.bat` | Esegue i test |
 | `avvia.bat` | Avvia il programma |
 | `crea_exe.bat` | Crea l'eseguibile di prova in `dist\PersonalFinanceManager\` |
+| `verifica.bat` | Test, eseguibile e controllo del suo avvio; esito in `verifica.log` |
 
 I dati finiscono in `%LOCALAPPDATA%\PersonalFinanceManager\`.
 

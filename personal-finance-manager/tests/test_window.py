@@ -1,5 +1,10 @@
 """Prove dell'interfaccia senza mostrare finestre."""
 
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QMessageBox
 
@@ -89,3 +94,17 @@ def test_standard_buttons_are_italian(application):
     use_italian(application)
     box = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
     assert box.button(QDialogButtonBox.StandardButton.Cancel).text().replace("&", "") == "Annulla"
+
+
+def test_self_check_starts_the_whole_program_and_exits(tmp_path):
+    source = Path(__file__).parent.parent / "src"
+    environment = os.environ | {
+        "PFM_DATA_DIR": str(tmp_path),
+        "PYTHONPATH": str(source),
+        "QT_QPA_PLATFORM": "offscreen",
+    }
+    result = subprocess.run(
+        [sys.executable, "-m", "pfm", "--verifica"], env=environment, timeout=60
+    )
+    assert result.returncode == 0
+    assert (tmp_path / "data" / "pfm.db").exists()
