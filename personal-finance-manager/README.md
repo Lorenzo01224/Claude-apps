@@ -8,7 +8,7 @@ Applicazione desktop per Windows per gestire le proprie finanze personali: conti
 
 ## Stato
 
-**Versione 0.0.3** (da verificare su Windows). Conti, categorie, importazione della lista movimenti Fineco (.xlsx) e dell'esportazione Trade Republic (.csv) con classificazione automatica, elenco dei movimenti con correzione. Non ci sono ancora l'inserimento manuale dei movimenti, la dashboard e gli investimenti veri e propri (titoli, quantità, valore). Architettura e regole di calcolo approvate il 4 dicembre 2026.
+**Versione 0.0.3.** Conti, categorie, importazione della lista movimenti Fineco (.xlsx) e dell'esportazione Trade Republic (.csv) con classificazione automatica, elenco dei movimenti con correzione. Non ci sono ancora l'inserimento manuale dei movimenti, la dashboard e gli investimenti veri e propri (titoli, quantità, valore). Architettura e regole di calcolo approvate il 4 dicembre 2026.
 
 ## Documentazione
 

@@ -55,4 +55,6 @@ Su richiesta, l'importazione automatica è stata anticipata rispetto all'inserim
 
 ## Stato della 0.0.3
 
-Scritta e provata con test automatici su file inventati; da verificare su Windows e confrontando il saldo con quello della banca.
+Completata il 4 dicembre 2026. Su Windows: 86 test superati, eseguibile creato e avviato. Prova con export reali di Fineco e Trade Republic (solo in locale): saldo calcolato uguale a quello della banca, reimportazione senza doppioni, annullamento, correzione del tipo conservata dopo il riavvio. Tag `pfm-v0.0.3`.
+
+Limite noto: annullare un'importazione che non è l'ultima di un conto lascia il saldo di partenza calcolato da quella importazione. Da correggere in una prossima versione.
