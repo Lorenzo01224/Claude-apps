@@ -43,4 +43,6 @@ Rispetto alle fasi iniziali, la proposta anticipa tre cose: una dashboard essenz
 
 ## Stato della 0.0.1
 
-Codice e test pronti. Da verificare su Windows: `installa.bat`, `test.bat`, `avvia.bat`, `crea_exe.bat` e avvio dell'eseguibile. Dopo la verifica: tag `pfm-v0.0.1`.
+Completata il 4 dicembre 2026 e verificata su Windows: installazione, 9 test, avvio ed eseguibile di prova. Tag `pfm-v0.0.1`.
+
+Prossima: 0.0.2 (conti e categorie).

@@ -2,7 +2,7 @@
 
 Il formato segue il versionamento semantico.
 
-## [0.0.1] - in verifica
+## [0.0.1] - 2026-12-04
 
 ### Aggiunto
 - Struttura del progetto (Python 3.14, PySide6) e script Windows.
