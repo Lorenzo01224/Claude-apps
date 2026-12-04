@@ -1,0 +1,57 @@
+# === Dati personali e finanziari: mai nel repository ===
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.[cC][sS][vV]
+*.[tT][sS][vV]
+*.[xX][lL][sS]
+*.[xX][lL][sS][xX]
+*.[pP][dD][fF]
+*.ofx
+*.qif
+*.bak
+*.zip
+*.7z
+data/
+backups/
+exports/
+imports/
+private/
+logs/
+*.log
+
+# Credenziali e configurazioni locali
+.env
+.env.*
+*.key
+*.pem
+secrets*
+credentials*
+config.local.*
+settings.local.*
+
+# Unica eccezione: file di prova INVENTATI
+!**/tests/fixtures/synthetic/
+!**/tests/fixtures/synthetic/*.csv
+!**/tests/fixtures/synthetic/*.xlsx
+
+# === Python e strumenti ===
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# === Sistema ed editor ===
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
