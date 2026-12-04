@@ -3,11 +3,16 @@
 import logging
 import sys
 
+from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from pfm.db.connection import connect
 from pfm.db.migrator import migrate
 from pfm.paths import AppPaths, default_paths
+from pfm.repositories.accounts import AccountRepository
+from pfm.repositories.categories import CategoryRepository
+from pfm.services.accounts import AccountService
+from pfm.services.categories import CategoryService
 from pfm.ui.main_window import MainWindow
 
 
@@ -21,8 +26,24 @@ def prepare_database(paths: AppPaths) -> int:
         connection.close()
 
 
+def use_italian(application: QApplication) -> None:
+    """Traduce i pulsanti standard di Qt (Salva, Annulla, Sì, No)."""
+    QLocale.setDefault(QLocale(QLocale.Language.Italian, QLocale.Country.Italy))
+    translator = QTranslator(application)
+    folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    if translator.load("qtbase_it", folder):
+        application.installTranslator(translator)
+
+
+def show_unexpected_error(kind, error, traceback) -> None:
+    """Ultima rete di sicurezza: registra l'errore e avvisa l'utente."""
+    logging.error("Errore imprevisto", exc_info=(kind, error, traceback))
+    QMessageBox.critical(None, "Errore imprevisto", f"{kind.__name__}: {error}")
+
+
 def main() -> int:
     application = QApplication(sys.argv)
+    use_italian(application)
     paths = default_paths()
     try:
         paths.create_folders()
@@ -38,6 +59,16 @@ def main() -> int:
         QMessageBox.critical(None, "Impossibile avviare il programma", str(error))
         return 1
 
-    window = MainWindow(paths.database, schema_version)
-    window.show()
-    return application.exec()
+    sys.excepthook = show_unexpected_error
+    connection = connect(paths.database)
+    try:
+        window = MainWindow(
+            AccountService(AccountRepository(connection)),
+            CategoryService(CategoryRepository(connection)),
+            paths.database,
+            schema_version,
+        )
+        window.show()
+        return application.exec()
+    finally:
+        connection.close()

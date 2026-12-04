@@ -45,4 +45,6 @@ Rispetto alle fasi iniziali, la proposta anticipa tre cose: una dashboard essenz
 
 Completata il 4 dicembre 2026 e verificata su Windows: installazione, 9 test, avvio ed eseguibile di prova. Tag `pfm-v0.0.1`.
 
-Prossima: 0.0.2 (conti e categorie).
+## Stato della 0.0.2
+
+Codice e test pronti. Da verificare su Windows: test, uso di conti e categorie, dati conservati dopo il riavvio, eseguibile. Il saldo mostrato è quello iniziale: il calcolo con i movimenti arriva nella 0.0.3.

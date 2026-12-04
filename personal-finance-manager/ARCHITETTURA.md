@@ -29,7 +29,7 @@ personal-finance-manager/
     __main__.py               punto di avvio
     app.py                    collega i pezzi
     paths.py                  dove stanno dati e backup
-    domain/                   money.py, models.py, enums.py
+    domain/                   money.py, models.py, errors.py
     db/                       connection.py, migrator.py, migrations/001_initial.sql
     repositories/             accounts.py, categories.py, transactions.py, imports.py
     services/                 accounts.py, transactions.py, transfers.py,

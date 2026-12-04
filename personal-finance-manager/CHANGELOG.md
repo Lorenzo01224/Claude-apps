@@ -2,6 +2,15 @@
 
 Il formato segue il versionamento semantico.
 
+## [0.0.2] - in verifica
+
+### Aggiunto
+- Menu laterale con le pagine Conti e Categorie.
+- Creazione, modifica, archiviazione ed eliminazione (solo se mai usati) di conti e categorie.
+- Categorie iniziali (migrazione 002).
+- Lettura e scrittura degli importi in formato italiano, in centesimi interi.
+- Pulsanti standard in italiano; messaggio per gli errori imprevisti.
+
 ## [0.0.1] - 2026-12-04
 
 ### Aggiunto

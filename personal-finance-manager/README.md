@@ -8,7 +8,7 @@ Applicazione desktop per Windows per gestire le proprie finanze personali: conti
 
 ## Stato
 
-**Versione 0.0.1.** Il programma crea il database e apre una finestra senza funzioni. Architettura e regole di calcolo approvate il 4 dicembre 2026.
+**Versione 0.0.2 in verifica.** Gestione di conti e categorie. Movimenti e importazione non ci sono ancora. Architettura e regole di calcolo approvate il 4 dicembre 2026.
 
 ## Documentazione
 

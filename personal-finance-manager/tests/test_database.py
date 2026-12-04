@@ -4,7 +4,7 @@ import pytest
 
 from pfm.app import prepare_database
 from pfm.db.connection import connect
-from pfm.db.migrator import MigrationError, current_version, migrate
+from pfm.db.migrator import MIGRATIONS_DIR, MigrationError, current_version, migrate
 from pfm.paths import AppPaths, default_paths
 
 
@@ -22,7 +22,7 @@ def write_migrations(folder, *scripts):
 
 def test_new_database_gets_all_tables(tmp_path):
     paths = AppPaths(tmp_path / "dati")
-    assert prepare_database(paths) == 1
+    assert prepare_database(paths) == 2
     connection = connect(paths.database)
     assert tables(connection) == {
         "accounts", "categories", "import_profiles",
@@ -109,3 +109,28 @@ def test_data_folder_uses_localappdata(tmp_path, monkeypatch):
     monkeypatch.delenv("PFM_DATA_DIR", raising=False)
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     assert default_paths().root == tmp_path / "PersonalFinanceManager"
+
+
+def test_upgrade_from_0_0_1_adds_default_categories_once(tmp_path):
+    only_first = tmp_path / "m"
+    only_first.mkdir()
+    first = MIGRATIONS_DIR / "001_initial.sql"
+    (only_first / first.name).write_text(first.read_text(encoding="utf-8"), encoding="utf-8")
+    paths = AppPaths(tmp_path)
+    paths.create_folders()
+    connection = connect(paths.database)
+    assert migrate(connection, paths.backups, only_first) == 1
+    connection.close()
+
+    assert prepare_database(paths) == 2
+    connection = connect(paths.database)
+    count = "SELECT COUNT(*) FROM categories"
+    assert connection.execute(count).fetchone()[0] == 18
+    connection.execute("DELETE FROM categories WHERE name = 'Altro'")
+    connection.close()
+    assert len(list(paths.backups.iterdir())) == 1
+
+    prepare_database(paths)
+    connection = connect(paths.database)
+    assert connection.execute(count).fetchone()[0] == 17
+    connection.close()
