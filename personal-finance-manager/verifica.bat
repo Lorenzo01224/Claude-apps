@@ -28,7 +28,7 @@ set "AVVIO=%errorlevel%"
 
 :esito
 set "RIGA=ESITO test=%TEST% eseguibile=%BUILD% avvio=%AVVIO%"
-echo %RIGA%>> "%LOG%"
+>> "%LOG%" echo %RIGA%
 echo.
 echo %RIGA%   (0 = riuscito)
 echo Dettagli salvati in verifica.log
