@@ -2,7 +2,7 @@
 
 Il formato segue il versionamento semantico.
 
-## [0.0.2] - in verifica
+## [0.0.2] - 2026-12-04
 
 ### Aggiunto
 - Menu laterale con le pagine Conti e Categorie.

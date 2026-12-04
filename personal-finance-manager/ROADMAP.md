@@ -47,4 +47,4 @@ Completata il 4 dicembre 2026 e verificata su Windows: installazione, 9 test, av
 
 ## Stato della 0.0.2
 
-Codice e test pronti. Da verificare su Windows: test, uso di conti e categorie, dati conservati dopo il riavvio, eseguibile. Il saldo mostrato è quello iniziale: il calcolo con i movimenti arriva nella 0.0.3.
+Completata il 4 dicembre 2026. Su Windows: 56 test superati, eseguibile creato e avviato, prova manuale di inserimento di un conto. Tag `pfm-v0.0.2`. Il saldo mostrato è quello iniziale: il calcolo con i movimenti arriva nella 0.0.3.
