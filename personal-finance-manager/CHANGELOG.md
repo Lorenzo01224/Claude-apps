@@ -2,6 +2,16 @@
 
 Il formato segue il versionamento semantico.
 
+## [0.0.3] - 2026-12-04
+
+### Aggiunto
+- Pagina Importa: lista movimenti Fineco (.xlsx) ed esportazione Trade Republic (.csv), anteprima, creazione del conto con saldo di partenza calcolato dal saldo attuale, data da cui importare, esclusione dei doppioni, annullamento di un'importazione. Backup automatico prima di importare e di annullare.
+- Classificazione automatica di tipo e categoria, con segnalazione "Da controllare".
+- Pagina Movimenti con filtri, ricerca e correzione di tipo e categoria anche su più righe.
+- Saldo attuale nella pagina Conti.
+- Migrazione 003 (colonna `needs_review`) e dipendenza `openpyxl`.
+- `verifica.bat` aggiorna le librerie prima dei test.
+
 ## [0.0.2] - 2026-12-04
 
 ### Aggiunto

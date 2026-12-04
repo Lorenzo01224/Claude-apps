@@ -8,10 +8,10 @@ Ogni versione finisce con: test superati, prova manuale, documentazione aggiorna
 |---|---|---|---|
 | 0.0.1 | Struttura, ambiente Python, database con migrazioni, finestra vuota, prima prova con PyInstaller | Si avvia, crea il database, l'eseguibile di prova parte | Moduli, ambienti virtuali |
 | 0.0.2 | Conti e categorie | Creare, modificare, archiviare; i dati restano dopo il riavvio | Classi, SQL di base |
-| 0.0.3 | Movimenti manuali e tabella con filtri | Saldo calcolato uguale a quello fatto a mano | Funzioni, test |
-| 0.0.4 | Importazione CSV/XLSX generica con anteprima e annullamento | File inventati con formati diversi | Lettura di file |
-| 0.0.5 | Profili Fineco e Trade Republic, duplicati, verifica saldo | Export reali (solo in locale): saldo uguale a quello della banca; reimportare non crea doppioni | JSON, casi limite |
-| **0.1.0** | Dashboard (liquidità, entrate, uscite, netto, saldi), trasferimenti manuali, backup | Uso reale per un periodo di prova | |
+| 0.0.3 | Importazione automatica di Fineco e Trade Republic con classificazione, duplicati e annullamento; elenco movimenti con correzione | Export reali (solo in locale): saldo uguale a quello della banca; reimportare non crea doppioni | Lettura di file |
+| 0.0.4 | Inserimento e modifica manuale dei movimenti, trasferimenti tra conti | Saldo calcolato uguale a quello fatto a mano | Funzioni, test |
+| 0.0.5 | File di altre banche con colonne configurate dall'utente e modelli riutilizzabili | File inventati con formati diversi | JSON, casi limite |
+| **0.1.0** | Home con grafico del saldo, entrate, uscite e investimenti, grafica moderna, backup | Uso reale per un periodo di prova | |
 
 ## Dopo la 0.1.0
 
@@ -47,4 +47,12 @@ Completata il 4 dicembre 2026 e verificata su Windows: installazione, 9 test, av
 
 ## Stato della 0.0.2
 
-Completata il 4 dicembre 2026. Su Windows: 56 test superati, eseguibile creato e avviato, prova manuale di inserimento di un conto. Tag `pfm-v0.0.2`. Il saldo mostrato è quello iniziale: il calcolo con i movimenti arriva nella 0.0.3.
+Completata il 4 dicembre 2026. Su Windows: 56 test superati, eseguibile creato e avviato, prova manuale di inserimento di un conto. Tag `pfm-v0.0.2`. Il saldo mostrato è quello iniziale.
+
+## Ordine rivisto (4 dicembre 2026)
+
+Su richiesta, l'importazione automatica è stata anticipata rispetto all'inserimento manuale e la 0.1.0 include il grafico del saldo e una grafica più moderna.
+
+## Stato della 0.0.3
+
+Scritta e provata con test automatici su file inventati; da verificare su Windows e confrontando il saldo con quello della banca.

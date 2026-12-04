@@ -21,8 +21,8 @@ def application():
 
 
 @pytest.fixture
-def window(application, accounts, categories, tmp_path):
-    window = MainWindow(accounts, categories, tmp_path / "pfm.db", 2)
+def window(application, accounts, categories, transactions, importing, tmp_path):
+    window = MainWindow(accounts, categories, transactions, importing, tmp_path / "pfm.db", 3)
     yield window
     window.close()
 
@@ -36,8 +36,10 @@ def warnings(monkeypatch):
 
 def test_window_and_menu(window):
     assert __version__ in window.windowTitle()
-    assert [window.menu.item(i).text() for i in range(window.menu.count())] == ["Conti", "Categorie"]
-    window.menu.setCurrentRow(1)
+    assert [window.menu.item(i).text() for i in range(window.menu.count())] == [
+        "Conti", "Movimenti", "Importa", "Categorie"
+    ]
+    window.menu.setCurrentRow(3)
     assert window.pages.currentWidget() is window.categories_page
 
 
@@ -56,13 +58,14 @@ def test_account_dialog_stays_open_on_error_then_saves(window, accounts, warning
     page = window.accounts_page
     page.refresh()
     assert page.table.item(0, 3).text() == "1.234,50 €"
+    assert page.table.item(0, 4).text() == "1.234,50 €"
     assert not page.edit_button.isEnabled()
     page.table.selectRow(0)
     assert page.edit_button.isEnabled()
     page.toggle_archived()
     assert page.table.rowCount() == 0
     page.show_archived.setChecked(True)
-    assert page.table.item(0, 5).text() == "Archiviato"
+    assert page.table.item(0, 6).text() == "Archiviato"
 
 
 def test_editing_without_changes_keeps_the_account(application, accounts):
@@ -108,3 +111,32 @@ def test_self_check_starts_the_whole_program_and_exits(tmp_path):
     )
     assert result.returncode == 0
     assert (tmp_path / "data" / "pfm.db").exists()
+
+
+def test_import_page_from_file_to_movements(window, accounts, tmp_path, warnings, monkeypatch):
+    from samples import fineco_file
+
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: None)
+    source = fineco_file(
+        tmp_path / "f.xlsx",
+        [("2026-01-10", -12.0, "Bonifico SEPA Italia", "Altre spese", "Contabilizzato")],
+    )
+    page = window.import_page
+    page.from_date.setDate(page.from_date.date().fromString("01/01/2026", "dd/MM/yyyy"))
+    page.load(source)
+    assert page.balance.text() == "1.000,00"
+    assert "1.012,00 €" in page.summary.text()
+    page.run_import()
+    assert not warnings
+    assert [a.name for a in accounts.get_all()] == ["Fineco"]
+
+    window.menu.setCurrentRow(1)
+    movements = window.transactions_page
+    assert movements.model.rowCount() == 1
+    assert not movements.reviewed_button.isEnabled()
+    movements.table.selectRow(0)
+    movements.apply_reviewed()
+    assert not movements.model.movements[0].needs_review
+
+    window.menu.setCurrentRow(0)
+    assert window.accounts_page.table.item(0, 3).text() == "1.000,00 €"

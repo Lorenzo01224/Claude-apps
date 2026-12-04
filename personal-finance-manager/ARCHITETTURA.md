@@ -30,12 +30,11 @@ personal-finance-manager/
     app.py                    collega i pezzi
     paths.py                  dove stanno dati e backup
     domain/                   money.py, models.py, errors.py
-    db/                       connection.py, migrator.py, migrations/001_initial.sql
-    repositories/             accounts.py, categories.py, transactions.py, imports.py
+    db/                       connection.py, transaction.py, migrator.py, migrations/*.sql
+    repositories/             accounts.py, categories.py, transactions.py
     services/                 accounts.py, transactions.py, transfers.py,
                               importing.py, dashboard.py, backup.py
-    importing/                readers.py (CSV e XLSX), profile.py, parser.py,
-                              dedup.py, profiles/*.json
+    importing/                reader.py, rows.py, fineco.py, trade_republic.py
     ui/                       main_window.py, theme.qss, pages/, dialogs/, widgets/
   tests/
     fixtures/synthetic/       solo file di esempio inventati
@@ -156,6 +155,10 @@ CREATE UNIQUE INDEX ux_tx_external ON transactions (account_id, external_id)
     WHERE external_id IS NOT NULL;
 ```
 
+### Migrazioni 002 e 003
+
+La 002 inserisce le categorie iniziali. La 003 (versione 0.0.3) aggiunge a `transactions` la colonna `needs_review`: 1 se la classificazione automatica va controllata.
+
 ### Migrazione investimenti (prevista, da rivedere in Fase 4)
 
 ```sql
@@ -227,6 +230,8 @@ La versione dello schema è in `PRAGMA user_version`. All'avvio: backup, poi mig
 
 ## 5. Importazione universale
 
+**Stato (0.0.3):** esistono due lettori dedicati, `fineco.py` e `trade_republic.py`, che producono le stesse righe (`ParsedRow`); anteprima, duplicati, scrittura e annullamento sono comuni (`services/importing.py`). I profili configurabili dall'utente descritti qui sotto arrivano nella 0.0.5.
+
 ### Percorso di un file
 
 1. **Lettura:** CSV o XLSX diventano una griglia di righe di testo.
@@ -252,7 +257,7 @@ Formato file, codifica, separatore, riga delle intestazioni (cercata per nome, p
 - Colonne: `Data_Operazione`, `Data_Valuta`, `Entrate`, `Uscite`, `Descrizione`, `Descrizione_Completa`, `Stato`, `Moneymap`.
 - `Entrate` è positiva, `Uscite` negativa.
 - `Descrizione` indica il genere di operazione e serve a proporre il tipo di movimento: pagamenti e addebiti -> uscita; compravendita di titoli -> investimento; bonifici -> da controllare.
-- `Moneymap` è la categoria assegnata dalla banca: si conserva, senza usarla automaticamente.
+- `Moneymap` è la categoria assegnata dalla banca: si usa per proporre la categoria e si conserva con la riga originale.
 - Non c'è un identificativo del movimento: contro i duplicati si usa l'impronta.
 - I movimenti non contabilizzati vanno scartati.
 
@@ -283,7 +288,7 @@ counterparty_name,counterparty_iban,payment_reference,mcc_code
 - Obbligazioni: il prezzo è una frazione del nominale (0,99 corrisponde a 99%). Va verificato se `amount` includa il rateo di cedola.
 - Un tipo sconosciuto va mostrato "da controllare", senza bloccare il file né essere indovinato.
 
-**Nessun importatore esiste ancora**: i profili si considerano funzionanti solo dopo il confronto del saldo finale.
+I lettori si considerano confermati solo dopo il confronto del saldo con quello mostrato dalla banca.
 
 ### Duplicati
 

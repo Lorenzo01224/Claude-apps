@@ -8,7 +8,7 @@ Applicazione desktop per Windows per gestire le proprie finanze personali: conti
 
 ## Stato
 
-**Versione 0.0.2.** Gestione di conti e categorie. Movimenti e importazione non ci sono ancora. Architettura e regole di calcolo approvate il 4 dicembre 2026.
+**Versione 0.0.3** (da verificare su Windows). Conti, categorie, importazione della lista movimenti Fineco (.xlsx) e dell'esportazione Trade Republic (.csv) con classificazione automatica, elenco dei movimenti con correzione. Non ci sono ancora l'inserimento manuale dei movimenti, la dashboard e gli investimenti veri e propri (titoli, quantità, valore). Architettura e regole di calcolo approvate il 4 dicembre 2026.
 
 ## Documentazione
 
@@ -33,9 +33,18 @@ Servono Python 3.14 e, solo per installare, la connessione a internet. Dalla car
 | `test.bat` | Esegue i test |
 | `avvia.bat` | Avvia il programma |
 | `crea_exe.bat` | Crea l'eseguibile di prova in `dist\PersonalFinanceManager\` |
-| `verifica.bat` | Test, eseguibile e controllo del suo avvio; esito in `verifica.log` |
+| `verifica.bat` | Aggiorna le librerie, poi test, eseguibile e controllo del suo avvio; esito in `verifica.log` |
 
 I dati finiscono in `%LOCALAPPDATA%\PersonalFinanceManager\`.
+
+## Importare un file
+
+1. Pagina **Importa**, poi *Scegli il file della banca*: la banca viene riconosciuta dalle intestazioni.
+2. Scegli il conto (o *Nuovo conto*), la data da cui importare e scrivi il **saldo attuale**, riferito allo stesso giorno in cui hai scaricato il file. Il saldo di partenza viene calcolato.
+3. Controlla l'anteprima e premi *Importa*.
+4. Nella pagina **Movimenti** correggi tipo e categoria, soprattutto delle righe *Da controllare*.
+
+Un'importazione si può annullare dalla stessa pagina. Reimportare un file più recente aggiunge solo le righe nuove.
 
 ## Privacy
 

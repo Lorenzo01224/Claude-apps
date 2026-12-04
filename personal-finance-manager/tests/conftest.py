@@ -11,8 +11,11 @@ from pfm.db.connection import connect
 from pfm.paths import AppPaths
 from pfm.repositories.accounts import AccountRepository
 from pfm.repositories.categories import CategoryRepository
+from pfm.repositories.transactions import TransactionRepository
 from pfm.services.accounts import AccountService
 from pfm.services.categories import CategoryService
+from pfm.services.importing import ImportService
+from pfm.services.transactions import TransactionService
 
 
 @pytest.fixture
@@ -32,3 +35,23 @@ def accounts(connection):
 @pytest.fixture
 def categories(connection):
     return CategoryService(CategoryRepository(connection))
+
+
+@pytest.fixture
+def transactions(connection):
+    return TransactionService(TransactionRepository(connection), CategoryRepository(connection))
+
+
+@pytest.fixture
+def backups():
+    return []
+
+
+@pytest.fixture
+def importing(connection, accounts, backups):
+    return ImportService(
+        accounts,
+        TransactionRepository(connection),
+        CategoryRepository(connection),
+        backup=lambda: backups.append(True),
+    )

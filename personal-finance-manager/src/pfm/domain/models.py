@@ -42,3 +42,27 @@ class Category:
     parent_id: int | None = None
     archived: bool = False
     id: int | None = None
+
+
+KINDS = {
+    "income": "Entrata",
+    "expense": "Uscita",
+    "investment": "Investimento",
+    "investment_income": "Rendimento",
+    "transfer": "Trasferimento",
+    "adjustment": "Rettifica",
+}
+
+
+@dataclass(frozen=True)
+class Movement:
+    """Un movimento salvato, con i nomi di conto e categoria pronti da mostrare."""
+
+    id: int
+    account_name: str
+    booking_date: date
+    amount_cents: int
+    kind: str
+    category_name: str
+    description: str
+    needs_review: bool

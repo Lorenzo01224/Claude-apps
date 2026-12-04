@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QHBoxLayout, QHeaderView, QLabel, QPushButton,
@@ -10,13 +12,16 @@ from pfm.services.accounts import AccountService
 from pfm.ui.dialogs.account_dialog import AccountDialog
 from pfm.ui.helpers import confirm, try_action
 
-COLUMNS = ["Nome", "Banca", "Tipo", "Saldo iniziale", "Dal", "Stato"]
+COLUMNS = ["Nome", "Banca", "Tipo", "Saldo attuale", "Saldo iniziale", "Dal", "Stato"]
 
 
 class AccountsPage(QWidget):
-    def __init__(self, service: AccountService, parent=None) -> None:
+    def __init__(
+        self, service: AccountService, balance: Callable[[int], int], parent=None
+    ) -> None:
         super().__init__(parent)
         self.service = service
+        self.balance = balance
         self.accounts: list[Account] = []
 
         self.table = QTableWidget(0, len(COLUMNS))
@@ -63,13 +68,14 @@ class AccountsPage(QWidget):
                 account.name,
                 account.institution,
                 ACCOUNT_TYPES[account.account_type],
+                format_euro(self.balance(account.id)),
                 format_euro(account.opening_balance_cents),
                 account.opening_date.strftime("%d/%m/%Y"),
                 "Archiviato" if account.archived else "Attivo",
             ]
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)
-                if column == 3:
+                if column in (3, 4):
                     item.setTextAlignment(
                         Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
                     )

@@ -4,14 +4,14 @@
 
 1. Creare conti (illimitati) con saldo iniziale e data del saldo.
 2. Importare movimenti da CSV e da Excel (.xlsx), con configurazione manuale delle colonne e modelli riutilizzabili.
-3. Profili iniziali per Fineco e Trade Republic.
+3. Importazione pronta per Fineco e Trade Republic, con classificazione automatica di tipo e categoria da controllare (0.0.3).
 4. Aggiungere, modificare ed eliminare movimenti a mano.
 5. Categorie predefinite e personalizzate.
 6. Segnare i trasferimenti tra i propri conti.
 7. Dashboard con saldo, entrate e uscite.
 8. Backup manuale e backup automatico prima degli aggiornamenti del database.
 
-**Fuori dalla 0.1.0:** posizioni in titoli, valore di mercato, rendimenti, budget, più valute, categorizzazione automatica.
+**Fuori dalla 0.1.0:** posizioni in titoli, valore di mercato, rendimenti, budget, più valute, regole di categorizzazione definite dall'utente.
 
 ## 2. Obiettivi successivi
 
@@ -42,6 +42,7 @@ Ogni movimento ha un **tipo**, indipendente dalla categoria.
 `saldo = saldo iniziale + somma dei movimenti contabilizzati dalla data del saldo iniziale in poi`
 
 - Il saldo iniziale è quello **all'inizio** della giornata indicata.
+- In importazione si può escludere tutto ciò che precede una data: scrivendo il saldo attuale, il saldo di partenza è `saldo attuale - somma dei movimenti importati`.
 - I movimenti precedenti si possono importare: contano nelle statistiche ma non nel saldo. Il programma lo segnala.
 - I movimenti in attesa (non ancora contabilizzati) nella 0.1.0 non vengono importati.
 - **Verifica saldo:** l'utente scrive il saldo mostrato dalla banca e il programma mostra la differenza. È il modo più semplice per scoprire righe mancanti o doppie.

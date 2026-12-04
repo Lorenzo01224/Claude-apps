@@ -22,7 +22,7 @@ def write_migrations(folder, *scripts):
 
 def test_new_database_gets_all_tables(tmp_path):
     paths = AppPaths(tmp_path / "dati")
-    assert prepare_database(paths) == 2
+    assert prepare_database(paths) == 3
     connection = connect(paths.database)
     assert tables(connection) == {
         "accounts", "categories", "import_profiles",
@@ -122,7 +122,7 @@ def test_upgrade_from_0_0_1_adds_default_categories_once(tmp_path):
     assert migrate(connection, paths.backups, only_first) == 1
     connection.close()
 
-    assert prepare_database(paths) == 2
+    assert prepare_database(paths) == 3
     connection = connect(paths.database)
     count = "SELECT COUNT(*) FROM categories"
     assert connection.execute(count).fetchone()[0] == 18

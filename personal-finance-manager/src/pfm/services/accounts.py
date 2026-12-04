@@ -13,6 +13,9 @@ class AccountService:
     def get_all(self, include_archived: bool = False) -> list[Account]:
         return [a for a in self.repository.all() if include_archived or not a.archived]
 
+    def get(self, account_id: int) -> Account:
+        return self._existing(account_id)
+
     def save(self, account: Account) -> int:
         """Crea il conto (se non ha id) oppure lo modifica."""
         account = replace(

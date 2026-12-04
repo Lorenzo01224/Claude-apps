@@ -7,12 +7,15 @@ from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from pfm.db.connection import connect
-from pfm.db.migrator import migrate
+from pfm.db.migrator import backup_database, migrate
 from pfm.paths import AppPaths, default_paths
 from pfm.repositories.accounts import AccountRepository
 from pfm.repositories.categories import CategoryRepository
+from pfm.repositories.transactions import TransactionRepository
 from pfm.services.accounts import AccountService
 from pfm.services.categories import CategoryService
+from pfm.services.importing import ImportService
+from pfm.services.transactions import TransactionService
 from pfm.ui.main_window import MainWindow
 
 
@@ -67,9 +70,17 @@ def main() -> int:
     sys.excepthook = show_unexpected_error
     connection = connect(paths.database)
     try:
+        accounts = AccountService(AccountRepository(connection))
+        categories = CategoryRepository(connection)
+        transactions = TransactionRepository(connection)
         window = MainWindow(
-            AccountService(AccountRepository(connection)),
-            CategoryService(CategoryRepository(connection)),
+            accounts,
+            CategoryService(categories),
+            TransactionService(transactions, categories),
+            ImportService(
+                accounts, transactions, categories,
+                backup=lambda: backup_database(connection, paths.backups),
+            ),
             paths.database,
             schema_version,
         )
