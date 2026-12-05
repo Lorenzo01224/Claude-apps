@@ -128,7 +128,7 @@ function render(container, ctx) {
     hasTracked && button('Aggiorna prezzi', {
       iconName: 'refresh',
       onClick: async () => {
-        if (!pricesAvailable()) return toast('Disponibile solo avviando l\'app sul PC con avvia.bat.', 'error');
+        if (!pricesAvailable()) return toast('Disponibile solo nel programma installato sul PC.', 'error');
         if (!ctx.state.settings.apiKey) return toast('Inserisci la chiave EODHD nelle Impostazioni.', 'error');
         const result = await refreshPrices(ctx.repo, { force: true });
         toast(result.error || 'Prezzi aggiornati', result.error ? 'error' : 'success');

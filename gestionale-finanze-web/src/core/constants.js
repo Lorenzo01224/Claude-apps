@@ -1,6 +1,6 @@
 export const APP_ID = 'finanze-personali';
 export const APP_NAME = 'Finanze';
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 export const SCHEMA_VERSION = 2;
 
 export const TX_TYPES = {

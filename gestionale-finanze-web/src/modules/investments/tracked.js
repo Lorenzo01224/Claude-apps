@@ -49,7 +49,7 @@ export function openTrackedForm(ctx) {
       title: 'Quotazioni automatiche', size: 'narrow',
       body: h('p', {}, pricesAvailable()
         ? 'Prima inserisci la tua chiave EODHD nelle Impostazioni.'
-        : 'Funzionano solo nella versione avviata sul PC con avvia.bat. Qui puoi usare "Aggiungi investimento".'),
+        : 'Funzionano solo nel programma installato sul PC. Qui puoi usare "Aggiungi investimento".'),
       footer: (close) => button(pricesAvailable() ? 'Vai alle Impostazioni' : 'Ho capito', {
         variant: 'primary', onClick: () => { close(); if (pricesAvailable()) ctx.navigate('impostazioni'); },
       }),

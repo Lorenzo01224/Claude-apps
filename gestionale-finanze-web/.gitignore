@@ -2,3 +2,4 @@ node_modules/
 # il .gitignore principale esclude "data/" e "dist/": qui sono codice e build, non dati personali
 !src/data/
 !dist/
+dist-desktop/

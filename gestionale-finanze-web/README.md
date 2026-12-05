@@ -2,6 +2,17 @@
 
 Applicazione web che funziona nel tuo browser: nessun server remoto, nessun account obbligatorio, nessun abbonamento, nessun servizio di intelligenza artificiale. I dati restano sul tuo PC (IndexedDB).
 
+## Programma per Windows
+
+Fai doppio clic su `Finanze-Setup-1.2.0.exe`: installa l'app per il tuo utente (senza permessi di amministratore), crea il collegamento sul desktop e nel menu Start. Non serve Node.js. Il file non è firmato digitalmente: se Windows mostra "PC protetto", scegli **Ulteriori informazioni → Esegui comunque** solo se il file è quello che hai ricevuto o creato tu.
+
+- I dati stanno in `%APPDATA%\Finanze`. La disinstallazione non li cancella.
+- Dati separati dalla versione nel browser: per spostarli usa esporta/importa backup.
+- Le quotazioni automatiche funzionano inserendo la chiave EODHD nelle Impostazioni.
+- Gli aggiornamenti non sono automatici: chiudi l'app ed esegui il nuovo file di installazione.
+
+Per ricrearlo dai sorgenti: `npm ci` e poi `npm run desktop` (risultato in `dist-desktop/`; il file di installazione richiede NSIS, `makensis`, nel PATH).
+
 ## Avvio su Windows
 
 ### Metodo consigliato

@@ -1,12 +1,13 @@
 {
   "name": "finanze-personali",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Gestionale finanziario personale, offline e locale",
   "scripts": {
     "dev": "vite",
     "build": "vite build && vite build --mode single",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "desktop": "vite build && node desktop/build.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {
@@ -15,6 +16,8 @@
     "lucide": "^1.88.0"
   },
   "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "png-to-ico": "3.0.2",
     "vite": "^7.3.8",
     "vitest": "^3.2.7"
   },

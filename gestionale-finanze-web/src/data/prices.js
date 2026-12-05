@@ -1,15 +1,17 @@
 /**
  * Fonte dei prezzi: EODHD. Per cambiare fornitore basta riscrivere questo file.
  * Le richieste passano dal server locale (vedi vite.config.js, percorso /eodhd),
- * quindi funzionano solo avviando l'app con "avvia.bat", "npm run preview" o "npm run dev".
+ * (o dal programma Windows, desktop/handler.cjs): funzionano lì e con "npm run preview" / "dev".
  * Al fornitore arrivano ISIN o simbolo e la chiave: mai quantità o importi.
  */
 import { addMonths, isValidISO, monthKey, todayISO } from '../core/dates.js';
 import { PRICE_SCALE, MAX_PRICE } from '../core/tracking.js';
 
-export const pricesAvailable = () => ['localhost', '127.0.0.1'].includes(location.hostname);
+export const pricesAvailable = () => location.protocol === 'app:' || ['localhost', '127.0.0.1'].includes(location.hostname);
 
+const UNREACHABLE = 'Servizio non raggiungibile: controlla la connessione a internet.';
 const MESSAGES = {
+  502: UNREACHABLE,
   401: 'Chiave non valida: controllala nelle Impostazioni.',
   402: 'Richieste giornaliere esaurite: riprova domani.',
   403: 'Il tuo piano EODHD non consente questa richiesta.',
@@ -19,18 +21,18 @@ const MESSAGES = {
 
 async function request(path, params, apiKey) {
   if (!apiKey) throw new Error('Inserisci la chiave EODHD nelle Impostazioni.');
-  if (!pricesAvailable()) throw new Error('Le quotazioni automatiche funzionano solo nella versione avviata sul PC (avvia.bat).');
+  if (!pricesAvailable()) throw new Error('Le quotazioni automatiche funzionano solo nel programma installato sul PC.');
   const query = new URLSearchParams({ ...params, api_token: apiKey, fmt: 'json' });
   let response;
   try {
     response = await fetch(`/eodhd/api/${path}?${query}`, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
   } catch {
-    throw Object.assign(new Error('Servizio non raggiungibile: controlla internet e che avvia.bat sia aperto.'), { fatal: true });
+    throw Object.assign(new Error(UNREACHABLE), { fatal: true });
   }
   if (!response.ok) {
     // chiave errata o limite esaurito: inutile provare gli altri strumenti
     throw Object.assign(new Error(MESSAGES[response.status] ?? `Errore del servizio (${response.status}).`),
-      { fatal: [401, 402, 429].includes(response.status) });
+      { fatal: [401, 402, 429, 502].includes(response.status) });
   }
   try {
     return await response.json();
