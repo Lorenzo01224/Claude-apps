@@ -1,0 +1,330 @@
+/**
+ * Unico punto che modifica i dati. Valida, scrive in modo atomico,
+ * ricarica lo stato in memoria e avvisa l'interfaccia.
+ */
+import { DEFAULT_CATEGORIES, DEFAULT_SETTINGS } from '../core/constants.js';
+import * as V from '../core/validation.js';
+import { buildSeries, validateLot, validISIN, MAX_QUANTITY } from '../core/tracking.js';
+import { todayISO } from '../core/dates.js';
+import { STORES } from './db.js';
+
+export class ValidationError extends Error {
+  constructor(errors) {
+    super(Object.values(errors)[0]);
+    this.errors = errors;
+  }
+}
+
+const check = (errors) => { if (Object.keys(errors).length) throw new ValidationError(errors); };
+const put = (store, value) => ({ type: 'put', store, value });
+const del = (store, id) => ({ type: 'delete', store, id });
+const now = () => new Date().toISOString();
+export const newId = () => globalThis.crypto?.randomUUID?.()
+  ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+const snapshotId = (entityId, date) => `${entityId}@${date}`;
+const text = (v) => (v ?? '').trim();
+
+export function createRepository(adapter, { onExternalChange } = {}) {
+  let state = null;
+  const listeners = new Set();
+  const channel = typeof BroadcastChannel === 'function' && adapter.persistent
+    ? new BroadcastChannel('finanze-personali') : null;
+
+  async function reload() {
+    const data = await adapter.readAll();
+    // IndexedDB restituisce i record in ordine di ID: li rimettiamo in ordine di creazione
+    const byCreation = (a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
+    data.accounts.sort(byCreation);
+    data.investments.sort(byCreation);
+    state = { ...data, settings: { ...DEFAULT_SETTINGS, ...data.settings[0] } };
+    listeners.forEach((fn) => fn(state));
+  }
+
+  async function commit(ops) {
+    await adapter.write(ops);
+    await reload();
+    channel?.postMessage('changed');
+  }
+
+  if (channel) channel.onmessage = async () => { await reload(); onExternalChange?.(); };
+
+  const defaultsOps = () => [
+    ...DEFAULT_CATEGORIES.map((c) => put('categories', { ...c })),
+    put('settings', { ...DEFAULT_SETTINGS }),
+  ];
+
+  const find = (store, id) => state[store].find((x) => x.id === id);
+  /** Record da modificare; se è stato eliminato nel frattempo (altra scheda) non va ricreato. */
+  const existing = (store, id) => {
+    if (!id) return null;
+    const record = find(store, id);
+    if (!record || record.archived) throw new Error('Questo elemento è stato eliminato nel frattempo. Chiudi la finestra.');
+    return record;
+  };
+
+  const repo = {
+    persistent: adapter.persistent,
+    get state() { return state; },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+
+    async init() {
+      const data = await adapter.readAll();
+      if (!data.settings.length) await adapter.write(defaultsOps()); // primo avvio
+      await reload();
+    },
+
+    /* ---------- conti ---------- */
+    async saveAccount(input, balance) {
+      check({ ...V.validateAccount(input), ...(balance ? V.validateBalance(balance) : {}) });
+      const old = existing('accounts', input.id);
+      if (!old && !balance) throw new ValidationError({ balance: 'Inserisci il saldo attuale.' });
+      const account = {
+        id: old?.id ?? newId(), name: text(input.name), bank: text(input.bank), type: input.type,
+        color: input.color, icon: input.icon, description: text(input.description),
+        archived: false, createdAt: old?.createdAt ?? now(), updatedAt: now(),
+      };
+      const ops = [put('accounts', account)];
+      if (balance) ops.push(put('snapshots', {
+        id: snapshotId(account.id, balance.date), entityType: 'account', entityId: account.id,
+        date: balance.date, valueCents: balance.valueCents, recordedAt: now(),
+      }));
+      await commit(ops);
+      return account.id;
+    },
+
+    async setBalance(accountId, balance) {
+      check(V.validateBalance(balance));
+      if (!find('accounts', accountId)) throw new Error('Conto inesistente');
+      await commit([put('snapshots', {
+        id: snapshotId(accountId, balance.date), entityType: 'account', entityId: accountId,
+        date: balance.date, valueCents: balance.valueCents, recordedAt: now(),
+      })]);
+    },
+
+    /**
+     * Elimina un conto e il suo storico saldi. Se restano movimenti collegati,
+     * il conto viene archiviato (il nome resta visibile nello storico).
+     */
+    async deleteAccount(id, { withTransactions = false } = {}) {
+      const account = find('accounts', id);
+      if (!account) return;
+      const linked = (t) => t.accountId === id || t.toAccountId === id;
+      const ops = state.snapshots.filter((s) => s.entityId === id).map((s) => del('snapshots', s.id));
+      const removed = withTransactions ? state.transactions.filter(linked) : [];
+      ops.push(...removed.map((t) => del('transactions', t.id)));
+      const keeps = !withTransactions && state.transactions.some(linked);
+      ops.push(keeps ? put('accounts', { ...account, archived: true, updatedAt: now() }) : del('accounts', id));
+      if (state.settings.defaultAccountId === id) ops.push(put('settings', { ...state.settings, defaultAccountId: '' }));
+      const remaining = state.transactions.filter((t) => !removed.includes(t));
+      ops.push(...orphanOps(removed, remaining, id));
+      await commit(ops);
+    },
+
+    /** Rimuove una rilevazione dallo storico (ne resta sempre almeno una). */
+    async deleteSnapshot(id) {
+      const snap = find('snapshots', id);
+      if (!snap) return;
+      if (state.snapshots.filter((s) => s.entityId === snap.entityId).length <= 1) {
+        throw new ValidationError({ balance: 'Deve restare almeno una rilevazione.' });
+      }
+      await commit([del('snapshots', id)]);
+    },
+
+    /* ---------- movimenti ---------- */
+    async saveTransaction(input) {
+      const old = existing('transactions', input.id);
+      // un conto eliminato resta selezionabile solo per i movimenti che già lo usano
+      const accounts = state.accounts.filter((a) => !a.archived || a.id === old?.accountId || a.id === old?.toAccountId);
+      check(V.validateTransaction(input, { accounts, categories: state.categories }));
+      const transfer = input.type === 'transfer';
+      const t = {
+        id: old?.id ?? newId(), type: input.type, amountCents: input.amountCents,
+        description: text(input.description), categoryId: transfer ? '' : input.categoryId,
+        accountId: input.accountId, toAccountId: transfer ? input.toAccountId : '',
+        date: input.date, notes: text(input.notes),
+        createdAt: old?.createdAt ?? now(), updatedAt: now(),
+      };
+      const ops = [put('transactions', t)];
+      if (old) ops.push(...orphanOps([old], state.transactions.map((x) => (x.id === t.id ? t : x))));
+      await commit(ops);
+      return t.id;
+    },
+
+    async deleteTransaction(id) {
+      const old = find('transactions', id);
+      if (!old) return;
+      await commit([del('transactions', id), ...orphanOps([old], state.transactions.filter((t) => t.id !== id))]);
+    },
+
+    /* ---------- categorie ---------- */
+    async saveCategory(input) {
+      const old = existing('categories', input.id);
+      const name = text(input.name);
+      const type = old?.type ?? input.type;
+      if (!name) throw new ValidationError({ name: 'Inserisci il nome della categoria.' });
+      if (!['income', 'expense'].includes(type)) throw new ValidationError({ type: 'Tipo non valido.' });
+      if (state.categories.some((c) => c.id !== old?.id && c.type === type
+        && c.name.toLocaleLowerCase('it') === name.toLocaleLowerCase('it'))) {
+        throw new ValidationError({ name: 'Esiste già una categoria con questo nome.' });
+      }
+      await commit([put('categories', { id: old?.id ?? newId(), name, type, color: input.color })]);
+    },
+
+    /** Una categoria in uso può essere eliminata solo spostando i movimenti. */
+    async deleteCategory(id, replacementId) {
+      const category = find('categories', id);
+      if (!category) return;
+      const used = state.transactions.filter((t) => t.categoryId === id);
+      const replacement = find('categories', replacementId);
+      if (used.length && (!replacement || replacement.type !== category.type || replacement.id === id)) {
+        throw new ValidationError({ replacement: 'Scegli dove spostare i movimenti.' });
+      }
+      await commit([
+        ...used.map((t) => put('transactions', { ...t, categoryId: replacement.id, updatedAt: now() })),
+        del('categories', id),
+      ]);
+    },
+
+    /* ---------- investimenti ---------- */
+    async saveInvestment(input, value) {
+      check({ ...V.validateInvestment(input), ...(value ? V.validateInvestmentValue(value) : {}) });
+      const old = existing('investments', input.id);
+      if (!old && !value) throw new ValidationError({ value: 'Inserisci il valore attuale.' });
+      const investment = {
+        id: old?.id ?? newId(), name: text(input.name), type: input.type, platform: text(input.platform),
+        ...(old?.tracking ? { tracking: old.tracking } : {}),
+        notes: text(input.notes), createdAt: old?.createdAt ?? now(), updatedAt: now(),
+      };
+      const ops = [put('investments', investment)];
+      if (value) ops.push(put('snapshots', {
+        id: snapshotId(investment.id, value.date), entityType: 'investment', entityId: investment.id,
+        date: value.date, valueCents: value.valueCents, capitalCents: value.capitalCents, recordedAt: now(),
+      }));
+      await commit(ops);
+      return investment.id;
+    },
+
+    async deleteInvestment(id) {
+      await commit([
+        del('investments', id),
+        ...state.snapshots.filter((s) => s.entityId === id).map((s) => del('snapshots', s.id)),
+      ]);
+    },
+
+    /* ---------- strumenti seguiti per quote ---------- */
+    async addTrackedInvestment(input, { isin, symbol }, lot) {
+      check({ ...V.validateInvestment(input), ...validateLot(lot, todayISO()) });
+      if (!validISIN(isin) || !symbol) throw new ValidationError({ isin: 'Cerca l\'ISIN e scegli la quotazione.' });
+      const investment = {
+        id: newId(), name: text(input.name), type: input.type, platform: text(input.platform), notes: text(input.notes),
+        tracking: { isin, symbol, lots: [{ ...lot, id: newId() }], prices: {}, lastFetch: '' },
+        createdAt: now(), updatedAt: now(),
+      };
+      await commit(trackedOps(investment));
+      return investment.id;
+    },
+
+    async addLot(id, lot) {
+      check(validateLot(lot, todayISO()));
+      const inv = tracked(id);
+      await commit(trackedOps({ ...inv, tracking: { ...inv.tracking, lots: [...inv.tracking.lots, { ...lot, id: newId() }], lastFetch: '' } }));
+    },
+
+    async removeLot(id, lotId) {
+      const inv = tracked(id);
+      const lots = inv.tracking.lots.filter((l) => l.id !== lotId);
+      if (!lots.length) throw new ValidationError({ quantity: 'Deve restare almeno un acquisto.' });
+      await commit(trackedOps({ ...inv, tracking: { ...inv.tracking, lots } }));
+    },
+
+    async setManualPrice(id, { price, date }) {
+      check(validateLot({ quantity: 1, feesCents: 0, price, date }, todayISO()));
+      const inv = tracked(id);
+      await commit(trackedOps({ ...inv, tracking: { ...inv.tracking, prices: { ...inv.tracking.prices, [date]: price } } }));
+    },
+
+    /** Prezzi scaricati per un simbolo: aggiorna tutti gli investimenti che lo usano. */
+    async applyPrices(symbol, prices, fetchedOn, since = '') {
+      const ops = state.investments.filter((i) => i.tracking?.symbol === symbol).flatMap((i) => trackedOps({
+        ...i, tracking: {
+          ...i.tracking, prices: { ...i.tracking.prices, ...prices },
+          // un acquisto più vecchio aggiunto durante lo scarico richiede un'altra richiesta
+          lastFetch: !i.tracking.lastFetch && since && i.tracking.lots.some((l) => l.date < since) ? '' : fetchedOn,
+        },
+      }));
+      if (ops.length) await commit(ops);
+    },
+
+    /* ---------- impostazioni e dati ---------- */
+    async saveSettings(patch) {
+      await commit([put('settings', { ...state.settings, ...patch, id: 'app' })]);
+    },
+
+    /** Sostituisce tutti i dati con quelli di un backup già validato. */
+    async replaceAll(data) {
+      await commit([
+        ...STORES.map((store) => ({ type: 'clear', store })),
+        ...STORES.filter((s) => s !== 'settings').flatMap((s) => data[s].map((v) => put(s, v))),
+        put('settings', { ...DEFAULT_SETTINGS, ...data.settings, apiKey: state.settings.apiKey, id: 'app' }),
+      ]);
+    },
+
+    /** Ripristina preferenze e categorie predefinite; non tocca conti, movimenti, investimenti. */
+    async restoreDefaults() {
+      const missing = DEFAULT_CATEGORIES.filter((d) => !state.categories.some(
+        (c) => c.id === d.id || (c.type === d.type && c.name.toLocaleLowerCase('it') === d.name.toLocaleLowerCase('it'))));
+      await commit([
+        ...missing.map((c) => put('categories', { ...c })),
+        put('settings', { ...DEFAULT_SETTINGS, lastBackupAt: state.settings.lastBackupAt, apiKey: state.settings.apiKey }),
+      ]);
+    },
+
+    async wipe() {
+      await commit([...STORES.map((store) => ({ type: 'clear', store })), ...defaultsOps()]);
+    },
+  };
+
+  function tracked(id) {
+    const inv = find('investments', id);
+    if (!inv?.tracking) throw new Error('Investimento non trovato');
+    return inv;
+  }
+
+  /** Lo storico dei valori di uno strumento seguito si ricalcola da acquisti e prezzi. */
+  function trackedOps(investment) {
+    if (investment.tracking.lots.reduce((a, l) => a + l.quantity, 0) > MAX_QUANTITY) {
+      throw new ValidationError({ quantity: 'Troppe quote: il massimo è 1.000.000 per strumento.' });
+    }
+    return [
+      put('investments', { ...investment, updatedAt: now() }),
+      ...state.snapshots.filter((s) => s.entityId === investment.id).map((s) => del('snapshots', s.id)),
+      ...buildSeries(investment.tracking).map((p) => put('snapshots', {
+        id: snapshotId(investment.id, p.date), entityType: 'investment', entityId: investment.id,
+        date: p.date, valueCents: p.valueCents, capitalCents: p.capitalCents, recordedAt: now(),
+      })),
+    ];
+  }
+
+  // Una modifica alla volta: ognuna parte dallo stato lasciato dalla precedente.
+  let queue = Promise.resolve();
+  for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(repo))) {
+    if (typeof descriptor.value !== 'function' || ['init', 'subscribe'].includes(name)) continue;
+    const method = descriptor.value;
+    repo[name] = (...args) => {
+      const result = queue.then(() => method.apply(repo, args));
+      queue = result.catch(() => {});
+      return result;
+    };
+  }
+
+  /** Rimuove i conti archiviati che non hanno più movimenti collegati. */
+  function orphanOps(removedOrOld, remaining, skipId) {
+    const ids = new Set(removedOrOld.flatMap((t) => [t.accountId, t.toAccountId]).filter(Boolean));
+    return [...ids]
+      .filter((id) => id !== skipId && find('accounts', id)?.archived
+        && !remaining.some((t) => t.accountId === id || t.toAccountId === id))
+      .map((id) => del('accounts', id));
+  }
+
+  return repo;
+}
