@@ -141,3 +141,6 @@ textarea { resize: vertical; }
   .filters .field { max-width: none; flex-basis: 140px; }
   .table td, .table th { padding-left: 7px; padding-right: 7px; }
 }
+.platform-field { display: grid; gap: 6px; }
+.plan-due { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.plan-due .notice { flex: 1 1 280px; }

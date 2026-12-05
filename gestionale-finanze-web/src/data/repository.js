@@ -4,7 +4,7 @@
  */
 import { DEFAULT_CATEGORIES, DEFAULT_SETTINGS } from '../core/constants.js';
 import * as V from '../core/validation.js';
-import { buildSeries, validateLot, validISIN, MAX_QUANTITY } from '../core/tracking.js';
+import { buildSeries, validateLot, validatePlan, nextMonthly, validISIN, MAX_QUANTITY } from '../core/tracking.js';
 import { todayISO } from '../core/dates.js';
 import { STORES } from './db.js';
 
@@ -84,6 +84,10 @@ export function createRepository(adapter, { onExternalChange } = {}) {
         archived: false, createdAt: old?.createdAt ?? now(), updatedAt: now(),
       };
       const ops = [put('accounts', account)];
+      // gli investimenti collegati per nome seguono il conto rinominato (se il nome non è condiviso)
+      if (old && old.name !== account.name && !state.accounts.some((a) => a.id !== old.id && a.name === old.name)) {
+        ops.push(...state.investments.filter((i) => i.platform === old.name).map((i) => put('investments', { ...i, platform: account.name })));
+      }
       if (balance) ops.push(put('snapshots', {
         id: snapshotId(account.id, balance.date), entityType: 'account', entityId: account.id,
         date: balance.date, valueCents: balance.valueCents, recordedAt: now(),
@@ -241,6 +245,25 @@ export function createRepository(adapter, { onExternalChange } = {}) {
       check(validateLot({ quantity: 1, feesCents: 0, price, date }, todayISO()));
       const inv = tracked(id);
       await commit(trackedOps({ ...inv, tracking: { ...inv.tracking, prices: { ...inv.tracking.prices, [date]: price } } }));
+    },
+
+    /** Imposta (o rimuove, con null) il piano di acquisto mensile. */
+    async setPlan(id, plan) {
+      if (plan) check(validatePlan(plan));
+      const inv = tracked(id);
+      const { plan: _old, ...tracking } = inv.tracking;
+      await commit([put('investments', { ...inv, tracking: plan ? { ...tracking, plan } : tracking, updatedAt: now() })]);
+    },
+
+    /** Registra la rata del PAC (o la salta con lot = null) e passa al mese successivo. */
+    async closePlanInstalment(id, expected, lot) {
+      if (lot) check(validateLot(lot, todayISO()));
+      const inv = tracked(id);
+      const { plan } = inv.tracking;
+      if (!plan || plan.next !== expected) throw new Error('Questa rata è già stata gestita. Chiudi la finestra.');
+      const tracking = { ...inv.tracking, plan: { ...plan, next: nextMonthly(plan.next, plan.day) } };
+      if (lot) Object.assign(tracking, { lots: [...tracking.lots, { ...lot, id: newId() }], lastFetch: '' });
+      await commit(trackedOps({ ...inv, tracking }));
     },
 
     /** Prezzi scaricati per un simbolo: aggiorna tutti gli investimenti che lo usano. */

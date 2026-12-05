@@ -5,7 +5,7 @@
 import { APP_ID, APP_VERSION, SCHEMA_VERSION, DEFAULT_SETTINGS, ACCOUNT_ICONS, TX_TYPES } from '../core/constants.js';
 import { isValidISO } from '../core/dates.js';
 import { MAX_CENTS } from '../core/money.js';
-import { validateLot, validISIN, MAX_QUANTITY, MAX_PRICE } from '../core/tracking.js';
+import { validateLot, validatePlan, validISIN, MAX_QUANTITY, MAX_PRICE } from '../core/tracking.js';
 
 const LISTS = ['accounts', 'investments', 'snapshots', 'transactions', 'categories'];
 
@@ -63,7 +63,12 @@ function cleanTracking(t, where) {
   if (lots.reduce((a, l) => a + l.quantity, 0) > MAX_QUANTITY) bad();
   const entries = Object.entries(t.prices ?? {});
   if (entries.some(([date, price]) => !isValidISO(date) || !rules.positive(price) || price > MAX_PRICE)) bad();
-  return { isin: t.isin, symbol: t.symbol, lots, prices: Object.fromEntries(entries), lastFetch: isValidISO(t.lastFetch) ? t.lastFetch : '' };
+  let plan;
+  if (t.plan !== undefined) {
+    plan = { amountCents: t.plan?.amountCents, feesCents: t.plan?.feesCents, day: t.plan?.day, next: t.plan?.next };
+    if (Object.keys(validatePlan(plan)).length) bad();
+  }
+  return { ...(plan && { plan }), isin: t.isin, symbol: t.symbol, lots, prices: Object.fromEntries(entries), lastFetch: isValidISO(t.lastFetch) ? t.lastFetch : '' };
 }
 
 function clean(list, kind) {

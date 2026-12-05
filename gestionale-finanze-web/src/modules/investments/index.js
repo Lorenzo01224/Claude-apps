@@ -9,6 +9,8 @@ import { investmentSummary } from '../../core/finance.js';
 import { formatMoney, formatPercent, sum } from '../../core/money.js';
 import { todayISO, formatDate } from '../../core/dates.js';
 
+import { platformInput } from './platform.js';
+import { openPlanForm, planBanners } from './plan.js';
 import { openTrackedForm, openLotForm, openPriceForm, openTrackedDetail } from './tracked.js';
 import { refreshPrices } from '../../app/refreshPrices.js';
 import { pricesAvailable } from '../../data/prices.js';
@@ -31,7 +33,7 @@ function investmentForm(ctx, inv) {
     fields: [
       field('Nome dello strumento', textInput('name', inv?.name ?? '', { placeholder: 'es. ETF azionario globale' }), { name: 'name', wide: true }),
       field('Tipologia', select('type', INVESTMENT_TYPES, inv?.type ?? 'ETF'), { name: 'type' }),
-      field('Piattaforma o intermediario', textInput('platform', inv?.platform ?? ''), { name: 'platform' }),
+      field('Piattaforma o intermediario', platformInput(ctx.state, inv?.platform ?? ''), { name: 'platform' }),
       ...(inv ? [] : valueFields()),
       field('Note (facoltative)', textArea('notes', inv?.notes ?? ''), { name: 'notes', wide: true }),
     ],
@@ -138,7 +140,7 @@ function render(container, ctx) {
     mount(container, card(null, empty('Nessun investimento registrato.', addTracked())));
     return;
   }
-  mount(container, 
+  mount(container, planBanners(ctx),
     h('div', { class: 'grid grid-4' },
       stat('Capitale investito', formatMoney(summary.capitalCents)),
       stat('Valore attuale', formatMoney(summary.valueCents)),
@@ -151,7 +153,8 @@ function render(container, ctx) {
         h('th', { class: 'num' }, 'Valore'), h('th', { class: 'num' }, 'Guadagno / perdita'), h('th', {}, 'Aggiornato'), h('th', {}))),
       h('tbody', {}, [...summary.items].sort((a, b) => b.valueCents - a.valueCents).map((i) => h('tr', {},
         h('td', {}, h('span', { class: 'cell-main' }, i.name), h('span', { class: 'cell-sub' }, [i.platform, i.notes].filter(Boolean).join(' · ')),
-          i.tracking && h('span', { class: 'cell-sub' }, quoteLine(i))),
+          i.tracking && h('span', { class: 'cell-sub' }, quoteLine(i)),
+          i.tracking?.plan && h('span', { class: 'cell-sub' }, `PAC ${formatMoney(i.tracking.plan.amountCents)} · prossima rata ${formatDate(i.tracking.plan.next)}`)),
         h('td', {}, i.type),
         h('td', { class: 'num' }, formatMoney(i.capitalCents)),
         h('td', { class: 'num' }, formatMoney(i.valueCents)),
@@ -159,6 +162,7 @@ function render(container, ctx) {
         h('td', { class: 'muted nowrap' }, formatDate(i.valueDate)),
         h('td', { class: 'num nowrap' },
           i.tracking && button('', { variant: 'ghost', iconName: 'plus', small: true, title: `Aggiungi acquisto di ${i.name}`, onClick: () => openLotForm(ctx, i) }),
+          i.tracking && button('', { variant: 'ghost', iconName: 'calendar', small: true, title: `PAC di ${i.name}`, onClick: () => openPlanForm(ctx, i) }),
           button('', { variant: 'ghost', iconName: 'refresh', small: true,
             title: i.tracking ? `Prezzo manuale di ${i.name}` : `Aggiorna valore di ${i.name}`,
             onClick: () => (i.tracking ? openPriceForm(ctx, i) : valueForm(ctx, i)) }),

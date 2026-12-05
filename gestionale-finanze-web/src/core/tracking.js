@@ -2,7 +2,7 @@
  * Strumenti seguiti per quote: calcoli puri.
  * Quantità in milionesimi di quota, prezzi in decimillesimi di euro, importi in centesimi.
  */
-import { isValidISO } from './dates.js';
+import { isValidISO, addMonths, monthKey, lastDayOfMonth } from './dates.js';
 
 export const QTY_SCALE = 1_000_000;
 export const PRICE_SCALE = 10_000;
@@ -88,4 +88,33 @@ export function buildSeries({ lots, prices }) {
     });
   }
   return series;
+}
+
+/* ---------- PAC: piano di acquisto mensile, confermato a mano ---------- */
+
+/** Stesso giorno del mese successivo; nei mesi più corti si usa l'ultimo giorno. */
+export function nextMonthly(date, day) {
+  const month = addMonths(monthKey(date), 1);
+  return `${month}-${String(Math.min(day, Number(lastDayOfMonth(month).slice(8)))).padStart(2, '0')}`;
+}
+
+export const planDue = (plan, today) => Boolean(plan) && plan.next <= today;
+
+export function validatePlan(plan) {
+  const errors = {};
+  if (!Number.isSafeInteger(plan.amountCents) || plan.amountCents <= 0 || plan.amountCents > MAX_PRICE) errors.amount = 'Inserisci l\'importo mensile.';
+  if (!Number.isSafeInteger(plan.feesCents) || plan.feesCents < 0 || plan.feesCents > MAX_PRICE) errors.fees = 'Commissioni non valide.';
+  if (!isValidISO(plan.next)) errors.next = 'Data non valida (GG/MM/AAAA).';
+  if (!Number.isInteger(plan.day) || plan.day < 1 || plan.day > 31) errors.next ??= 'Giorno non valido.';
+  return errors;
+}
+
+/** Valori proposti per la rata: prima chiusura dal giorno previsto, altrimenti l'ultima nota. */
+export function planProposal(plan, prices) {
+  const dates = Object.keys(prices).sort();
+  const date = dates.find((d) => d >= plan.next) ?? dates.at(-1);
+  const price = date ? prices[date] : null;
+  // quote = importo / prezzo, con quattro decimali
+  const quantity = price ? Math.round((plan.amountCents * 100 * 10_000) / price) * (QTY_SCALE / 10_000) : null;
+  return { price, quantity };
 }

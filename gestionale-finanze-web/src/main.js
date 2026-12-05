@@ -1,3 +1,4 @@
+import { duePlans } from './modules/investments/plan.js';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/layout.css';
@@ -95,7 +96,10 @@ async function start() {
     ctx.newTransaction();
   });
   render();
-  refreshPrices(repo).then(({ error }) => error && toast(`Prezzi non aggiornati. ${error}`, 'error'));
+  refreshPrices(repo).then(({ error }) => {
+    if (error) toast(`Prezzi non aggiornati. ${error}`, 'error');
+    else if (duePlans(repo.state).length) toast('Hai una rata del PAC da registrare in Investimenti.');
+  });
 
   if (import.meta.env.PROD && import.meta.env.MODE !== 'single' && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker?.register('./sw.js').catch(() => {});

@@ -9,13 +9,16 @@ import { searchISIN, pricesAvailable } from '../../data/prices.js';
 import { refreshPrices } from '../../app/refreshPrices.js';
 import { buildSeries, parseQuantity, parsePrice, validISIN, formatPrice, formatQuantity, amountCents, lotCost } from '../../core/tracking.js';
 import { parseAmount, formatMoney } from '../../core/money.js';
+import { platformInput } from './platform.js';
 import { todayISO, formatDate } from '../../core/dates.js';
 
-function lotFields() {
+const asText = (value, scale) => (value ? String(value / scale).replace('.', ',') : '');
+
+function lotFields(preset = {}) {
   const total = h('p', { class: 'hint wide', 'aria-live': 'polite' });
-  const quantity = textInput('quantity', '', { inputmode: 'decimal', placeholder: 'es. 1 oppure 2,5' });
-  const price = textInput('price', '', { inputmode: 'decimal', placeholder: 'es. 47,416' });
-  const fees = amountInput('fees', 0);
+  const quantity = textInput('quantity', asText(preset.quantity, 1_000_000), { inputmode: 'decimal', placeholder: 'es. 1 oppure 2,5' });
+  const price = textInput('price', asText(preset.price, 10_000), { inputmode: 'decimal', placeholder: 'es. 47,416' });
+  const fees = amountInput('fees', preset.feesCents ?? 0);
   const preview = () => {
     const q = parseQuantity(quantity.value);
     const p = parsePrice(price.value);
@@ -23,10 +26,11 @@ function lotFields() {
     total.textContent = q && p && f !== null ? `Totale investito: ${formatMoney(amountCents(q, p) + f)}` : '';
   };
   [quantity, price, fees].forEach((el) => el.addEventListener('input', preview));
+  preview();
   return [
     field('Numero di quote', quantity, { name: 'quantity' }),
     field('Prezzo di acquisto per quota (€)', price, { name: 'price' }),
-    field('Data di acquisto', dateInput('date', todayISO()), { name: 'date' }),
+    field('Data di acquisto', dateInput('date', preset.date ?? todayISO()), { name: 'date' }),
     field('Commissioni', fees, { name: 'fees' }),
     total,
   ];
@@ -95,7 +99,7 @@ export function openTrackedForm(ctx) {
       field('Quotazione in euro', listing, { name: 'symbol', wide: true }),
       field('Nome', name, { name: 'name', wide: true }),
       field('Tipologia', select('type', ['ETF', 'Azioni', 'Obbligazioni', 'Altro'], 'ETF'), { name: 'type' }),
-      field('Piattaforma o intermediario', textInput('platform', ''), { name: 'platform' }),
+      field('Piattaforma o intermediario', platformInput(ctx.state), { name: 'platform' }),
       ...lotFields(),
     ],
     async onSubmit(form) {
@@ -118,6 +122,23 @@ export function openLotForm(ctx, inv) {
     async onSubmit(form) {
       await ctx.repo.addLot(inv.id, readLot(form));
       toast('Acquisto registrato');
+      afterSave(ctx);
+    },
+  });
+}
+
+export function openInstalmentForm(ctx, inv, proposal) {
+  const { plan } = inv.tracking;
+  formModal({
+    title: `Rata PAC · ${inv.name}`,
+    submitLabel: 'Registra',
+    fields: [
+      h('p', { class: 'hint wide' }, 'Valori stimati dalla quotazione: correggi quote, prezzo e data con quelli effettivi della tua banca.'),
+      ...lotFields({ ...proposal, feesCents: plan.feesCents, date: plan.next }),
+    ],
+    async onSubmit(form) {
+      await ctx.repo.closePlanInstalment(inv.id, plan.next, readLot(form));
+      toast('Rata registrata');
       afterSave(ctx);
     },
   });

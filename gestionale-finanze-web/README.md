@@ -2,9 +2,14 @@
 
 Applicazione web che funziona nel tuo browser: nessun server remoto, nessun account obbligatorio, nessun abbonamento, nessun servizio di intelligenza artificiale. I dati restano sul tuo PC (IndexedDB).
 
+## Conti negli investimenti e PAC
+
+- **Piattaforma**: si sceglie tra i conti inseriti (o "Altro…"). Registrare un investimento non cambia il saldo del conto.
+- **PAC mensile** (pulsante calendario, solo per gli strumenti con ISIN): importo, commissioni e prossima data. Alla scadenza l'app propone la rata, che va controllata e confermata. Nulla è registrato da solo.
+
 ## Programma per Windows
 
-Fai doppio clic su `Finanze-Setup-1.2.0.exe`: installa l'app per il tuo utente (senza permessi di amministratore), crea il collegamento sul desktop e nel menu Start. Non serve Node.js. Il file non è firmato digitalmente: se Windows mostra "PC protetto", scegli **Ulteriori informazioni → Esegui comunque** solo se il file è quello che hai ricevuto o creato tu.
+Fai doppio clic su `Finanze-Setup-1.3.0.exe`: installa l'app per il tuo utente (senza permessi di amministratore), crea il collegamento sul desktop e nel menu Start. Non serve Node.js. Il file non è firmato digitalmente: se Windows mostra "PC protetto", scegli **Ulteriori informazioni → Esegui comunque** solo se il file è quello che hai ricevuto o creato tu.
 
 - I dati stanno in `%APPDATA%\Finanze`. La disinstallazione non li cancella.
 - Dati separati dalla versione nel browser: per spostarli usa esporta/importa backup.
