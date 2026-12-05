@@ -1,1 +1,0 @@
-"""Finestre di inserimento."""
