@@ -1,0 +1,47 @@
+export const APP_ID = 'finanze-personali';
+export const APP_NAME = 'Finanze';
+export const APP_VERSION = '1.1.0';
+export const SCHEMA_VERSION = 2;
+
+export const TX_TYPES = {
+  income: { label: 'Entrata', plural: 'Entrate' },
+  expense: { label: 'Uscita', plural: 'Uscite' },
+  transfer: { label: 'Trasferimento', plural: 'Trasferimenti' },
+};
+
+export const ACCOUNT_TYPES = ['Conto corrente', 'Conto deposito', 'Conto postale',
+  'Liquidità presso broker', 'Carta prepagata', 'Carta di credito', 'Contanti', 'Altro'];
+
+export const INVESTMENT_TYPES = ['Azioni', 'ETF', 'Obbligazioni', 'Liquidità remunerata', 'Altro'];
+
+export const ACCOUNT_ICONS = ['landmark', 'wallet', 'banknote', 'credit-card', 'piggy-bank', 'mail', 'smartphone', 'coins'];
+
+/** Ordine fisso, verificato per la distinguibilità dei colori adiacenti. */
+export const COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647', '#64748b'];
+
+const cat = (id, name, type, color) => ({ id, name, type, color });
+export const DEFAULT_CATEGORIES = [
+  cat('inc-stipendio', 'Stipendio', 'income', '#008a17'),
+  cat('inc-extra', 'Lavoro extra', 'income', '#00b894'),
+  cat('inc-regali', 'Regali', 'income', '#ee7fac'),
+  cat('inc-rimborsi', 'Rimborsi', 'income', '#257de0'),
+  cat('inc-altro', 'Altre entrate', 'income', '#64748b'),
+  cat('exp-alimentari', 'Alimentari', 'expense', '#f47230'),
+  cat('exp-trasporti', 'Trasporti', 'expense', '#257de0'),
+  cat('exp-tecnologia', 'Tecnologia', 'expense', '#6a4ce2'),
+  cat('exp-abbonamenti', 'Abbonamenti', 'expense', '#ee7fac'),
+  cat('exp-salute', 'Salute', 'expense', '#00b894'),
+  cat('exp-svago', 'Svago', 'expense', '#f2a600'),
+  cat('exp-casa', 'Casa', 'expense', '#008a17'),
+  cat('exp-ristoranti', 'Ristoranti', 'expense', '#ec4647'),
+  cat('exp-altro', 'Altre spese', 'expense', '#64748b'),
+];
+
+export const DEFAULT_SETTINGS = {
+  id: 'app',
+  theme: 'system',
+  defaultAccountId: '',
+  recentCount: 8,
+  lastBackupAt: '',
+  apiKey: '',
+};

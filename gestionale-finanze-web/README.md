@@ -1,0 +1,136 @@
+# Finanze: gestionale finanziario personale
+
+Applicazione web che funziona nel tuo browser: nessun server remoto, nessun account obbligatorio, nessun abbonamento, nessun servizio di intelligenza artificiale. I dati restano sul tuo PC (IndexedDB).
+
+## Avvio su Windows
+
+### Metodo consigliato
+
+1. Installa **Node.js LTS** (almeno 20.19) da https://nodejs.org lasciando le opzioni predefinite.
+2. Estrai lo zip in una cartella stabile, per esempio `C:\Finanze`.
+3. Fai doppio clic su **`avvia.bat`**. La prima volta serve internet per scaricare i componenti; poi funziona offline.
+4. Si apre il browser su **http://localhost:5173**. Lascia aperta la finestra nera mentre lavori.
+
+Gli stessi passaggi da PowerShell o Prompt dei comandi:
+
+```bat
+cd C:\Finanze
+npm ci
+npm run build
+npm run preview
+```
+
+Se PowerShell rifiuta `npm` per le "execution policy", usa il Prompt dei comandi (`cmd`).
+
+Da Chrome o Edge puoi anche **installare l'app** (icona "Installa" nella barra degli indirizzi). Dopo la prima apertura, l'app installata si apre anche senza la finestra nera, grazie alla copia offline.
+
+### Senza installare nulla
+
+Apri con doppio clic **`finanze.html`** (nella cartella principale dello zip). È l'intera applicazione in un file. Comodo per provarla; per l'uso quotidiano è preferibile il metodo sopra, perché il comportamento dell'archivio per i file locali dipende dal browser.
+
+## Dove sono i dati (importante)
+
+I dati appartengono a **quel browser e a quell'indirizzo**. Quindi:
+
+- `http://localhost:5173`, `finanze.html` aperto dal disco e un eventuale sito online hanno **archivi separati**;
+- Chrome ed Edge non condividono i dati, e nemmeno due profili diversi;
+- la navigazione in incognito li cancella alla chiusura;
+- "Cancella dati di navigazione / dati dei siti" **elimina anche le tue finanze**.
+
+**Fai un backup regolare:** Impostazioni → *Esporta backup*. Conserva il file `.json` in un posto sicuro (contiene i tuoi dati in chiaro, non cifrati).
+
+Per spostare i dati: esporta di là, poi *Importa JSON* di qua. L'importazione controlla il file e chiede conferma prima di **sostituire** tutto.
+
+## Come si usa
+
+1. **Conti**: aggiungi ogni conto con il saldo attuale. Quando il saldo cambia usa *Aggiorna saldo*.
+2. **Movimenti**: *Nuova operazione* (oppure tasto **N**): entrata, uscita o trasferimento.
+3. **Dashboard**: patrimonio, riepilogo del mese, grafici, ultime operazioni.
+4. **Analisi**: filtri per periodo, conto e categoria; confronto tra due mesi.
+5. **Investimenti**: capitale investito e valore attuale, aggiornati a mano.
+6. **Impostazioni**: categorie, tema, backup, CSV, ripristino, eliminazione.
+
+Gli importi si scrivono come `1.234,56`; è accettato anche `1234.56`. Le date sono `GG/MM/AAAA`.
+
+### Regole di calcolo
+
+- Il **saldo** di un conto è l'ultimo che hai dichiarato (quello con la data più recente). I movimenti **non** lo modificano.
+- I **trasferimenti** non sono né entrate né uscite.
+- **Patrimonio** = saldi dei conti + valore attuale degli investimenti.
+- Registrare un investimento non crea una spesa. Se il conto di un broker comprende anche i titoli, inserisci come saldo solo la liquidità, per non contarli due volte.
+- La **variazione %** è "n.d." quando il valore di partenza è zero.
+- Il grafico del **patrimonio nel tempo** compare con rilevazioni in almeno due date. Un conto o investimento conta dalla sua prima rilevazione: aggiungerne uno nuovo appare quindi come un aumento.
+- Gli importi sono calcolati in centesimi interi, senza errori di arrotondamento.
+
+### Eliminazioni
+
+- **Conto**: sparisce il suo storico saldi. I movimenti collegati restano (conto indicato come "eliminato"), a meno che tu scelga di cancellarli.
+- **Categoria usata**: devi indicare dove spostare i movimenti.
+- **Ripristina predefiniti**: ripristina preferenze e categorie iniziali; non tocca conti, movimenti e investimenti.
+
+## Quotazioni automatiche (facoltative)
+
+1. Registrati su https://eodhd.com (piano gratuito) e copia la tua chiave.
+2. **Impostazioni → Quotazioni automatiche**: incolla la chiave.
+3. **Investimenti → Aggiungi ETF con ISIN**: cerca l'ISIN, scegli la borsa dove hai comprato, inserisci quote, prezzo, data e commissioni.
+
+- Funzionano **solo** avviando l'app con `avvia.bat` (o `npm run preview` / `dev`): il server locale inoltra le richieste a eodhd.com. Non funzionano in `finanze.html`, nell'Artifact o su hosting statico.
+- Prezzi di **chiusura giornaliera**, non in tempo reale. Scaricati all'apertura, al massimo una volta al giorno per simbolo; *Aggiorna prezzi* forza una nuova richiesta.
+- Piano gratuito: 20 richieste al giorno e circa un anno di storico (condizioni del fornitore, possono cambiare). Anche la ricerca ISIN consuma richieste.
+- Solo quotazioni in euro. Vendite, frazionamenti e dividendi non sono gestiti.
+- Capitale investito = quote × prezzo di acquisto + commissioni.
+- Al fornitore arrivano ISIN o simbolo, chiave e indirizzo IP; mai quote o importi. La chiave resta nel browser, non cifrata, e non è inclusa nei backup.
+- Se il servizio non risponde puoi inserire un prezzo a mano.
+
+## Sviluppo
+
+| Comando | Cosa fa |
+|---|---|
+| `npm run dev` | avvia in sviluppo, con ricarica automatica |
+| `npm test` | esegue i test su calcoli, regole e backup |
+| `npm run build` | crea `dist/` (sito statico) e `dist-single/finanze.html` |
+| `npm run preview` | serve la versione compilata |
+
+`dev` e `preview` usano la stessa porta (5173) e quindi **gli stessi dati**: esporta un backup prima di fare esperimenti.
+
+### Struttura
+
+```
+src/
+  core/      calcoli, importi, date, validazione, CSV (senza DOM né database)
+  data/      IndexedDB, repository (unico punto di scrittura), backup
+  ui/        componenti, moduli, finestre, grafici, icone
+  modules/   dashboard, accounts, transactions, analysis, investments, settings
+  app/       registro dei moduli, tema, download
+  styles/    colori (chiaro/scuro), layout, componenti
+tests/       test automatici
+public/      icone e manifest
+```
+
+### Aggiungere un modulo (es. Budget)
+
+1. Crea `src/modules/budget/index.js` che esporta `{ id, label, icon, render(container, ctx) }`.
+2. Registralo in `src/app/registry.js`.
+3. Se serve una nuova tabella: aggiungila a `STORES`, aumenta `DB_VERSION` e aggiungi in `src/data/db.js` una migrazione che crea solo la tabella nuova.
+4. Aggiorna `repository.js` e `backup.js` (e `SCHEMA_VERSION`, mantenendo leggibili i backup precedenti).
+
+## Aggiornare l'applicazione
+
+1. **Esporta un backup.**
+2. Chiudi la finestra di `avvia.bat`.
+3. Sostituisci i file del progetto con la nuova versione, nella stessa cartella, ed elimina `dist` (e `node_modules` se è cambiato `package.json`).
+4. Riavvia con `avvia.bat`. Se vedi ancora la vecchia versione, ricarica con Ctrl+F5.
+
+I dati non stanno nella cartella del progetto, quindi sostituire i file non li cancella.
+
+## Pubblicare online (facoltativo)
+
+Carica il **contenuto** di `dist/` su un qualsiasi hosting statico con HTTPS. Viene pubblicata solo l'applicazione, non i tuoi dati. Con HTTPS è installabile anche sullo smartphone, che avrà un archivio suo (nessuna sincronizzazione).
+
+## Privacy
+
+Nessun CDN e nessuna statistica d'uso. L'unica connessione esterna è quella facoltativa a EODHD, attiva solo se inserisci una chiave. La build include una *Content Security Policy* che fa bloccare al browser le connessioni verso altri siti. Chi ha accesso al tuo profilo di Windows e al browser può leggere i dati: l'app non ha password.
+
+## Proprietà e licenze
+
+Il codice di questo progetto è tuo: puoi usarlo, modificarlo e distribuirlo. Le librerie incluse mantengono le loro licenze open source (vedi `public/licenze.txt`).

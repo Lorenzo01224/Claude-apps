@@ -1,0 +1,6 @@
+Componenti open source inclusi nell'applicazione
+- Chart.js (c) Chart.js Contributors - licenza MIT
+- @kurkle/color (c) Jukka Kurkela - licenza MIT
+- Lucide (icone) (c) Lucide Contributors - licenza ISC
+- Inter (font) (c) The Inter Project Authors - SIL Open Font License 1.1
+I testi completi delle licenze sono nelle rispettive cartelle di node_modules dopo "npm ci".
