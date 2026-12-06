@@ -158,3 +158,5 @@ textarea { resize: vertical; }
 .cell-sub.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 460px; }
 .cell-sub.warning-text { color: var(--warning-text); }
 .inline-actions { display: flex; gap: 6px; align-items: center; min-height: 38px; }
+.import-lead { font-size: 15px; }
+.import-summary { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--text-2); }

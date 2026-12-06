@@ -1,6 +1,6 @@
 {
   "name": "finanze-personali",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Gestionale finanziario personale, offline e locale",
   "scripts": {
     "dev": "vite",

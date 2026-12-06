@@ -111,7 +111,10 @@ const trText = () => [TR_HEADER,
 const buffer = (text) => new TextEncoder().encode(text).buffer;
 
 /** Sceglie l'altro conto dei trasferimenti rimasti senza, come farebbe l'utente. */
-const complete = (items, accountId) => { items.filter((i) => i.type === 'transfer').forEach((i) => { i.otherAccountId ||= accountId; }); return items; };
+const complete = (items, state, accountId) => {
+  items.filter((i) => i.outside).forEach((i) => { setItemType(i, 'transfer', state, accountId); i.otherAccountId = accountId; });
+  return items;
+};
 
 async function setup() {
   const repo = createRepository(memoryAdapter());
@@ -190,8 +193,10 @@ describe('importazione', () => {
     const snapshots = structuredClone(repo.state.snapshots);
     const s = await readStatement('movimenti.xlsx', await xlsx(finecoRows()));
     const items = buildPreview(s, repo.state, fineco);
-    const transfer = items.find((i) => i.type === 'transfer');
-    expect(transfer.otherAccountId).toBe(''); // IBAN mai visto: decide l'utente
+    const transfer = items.find((i) => i.outside);
+    // IBAN mai visto: nessuna domanda, diventa un'uscita che l'utente può cambiare
+    expect([transfer.type, transfer.categoryId, incomplete(items).length]).toEqual(['expense', 'exp-altro', 0]);
+    setItemType(transfer, 'transfer', repo.state, fineco);
     transfer.otherAccountId = tr;
     await repo.importStatement({ source: 'fineco', accountId: fineco, fileName: 'movimenti.xlsx', holderName: s.holder, ...buildImport(items, fineco) });
 
@@ -215,7 +220,7 @@ describe('importazione', () => {
     const exp = repo.state.categories.find((c) => c.id === 'exp-alimentari').id;
     const manual = await repo.saveTransaction({ type: 'expense', amountCents: 1250, description: 'Spesa', categoryId: exp, accountId: fineco, date: '2026-03-10', notes: '' });
     const s = await readStatement('movimenti.xlsx', await xlsx(finecoRows()));
-    const items = complete(buildPreview(s, repo.state, fineco), tr);
+    const items = complete(buildPreview(s, repo.state, fineco), repo.state, tr);
     const dup = items.find((i) => i.status === 'duplicate');
     expect([dup.match.id, dup.action, items.filter((i) => i.status === 'duplicate').length]).toEqual([manual, 'keep', 1]);
 
@@ -233,8 +238,7 @@ describe('importazione', () => {
   it('riconosce lo stesso bonifico visto dai due conti', async () => {
     const { repo, fineco, tr } = await setup();
     const f = await readStatement('movimenti.xlsx', await xlsx(finecoRows()));
-    const first = buildPreview(f, repo.state, fineco);
-    first.find((i) => i.type === 'transfer').otherAccountId = tr;
+    const first = complete(buildPreview(f, repo.state, fineco), repo.state, tr);
     await repo.importStatement({ source: 'fineco', accountId: fineco, holderName: f.holder, ...buildImport(first, fineco) });
     const t = await readStatement('export.csv', buffer(trText()), { holder: repo.state.settings.holderName });
     const items = buildPreview(t, repo.state, tr);
@@ -245,18 +249,33 @@ describe('importazione', () => {
     expect(repo.state.categories.some((c) => c.id === 'exp-imposte')).toBe(true);
   });
 
-  it('un trasferimento senza il secondo conto blocca l\'importazione', async () => {
+  it('il bonifico già importato dall\'altro conto insegna il conto anche alle altre righe con lo stesso IBAN', async () => {
+    const { repo, fineco, tr } = await setup();
+    const t = await readStatement('export.csv', buffer(trText()), { holder: 'Mario Rossi' });
+    await repo.importStatement({ source: 'trade-republic', accountId: tr, ...buildImport(buildPreview(t, repo.state, tr), tr) });
+    const rows = finecoRows();
+    rows.push([serial('2026-03-08'), serial('2026-03-08'), null, -200, 'Bonifico Istantaneo', 'Beneficiario: Mario Rossi IBAN: IT60X0542811101000000123456', 'Contabilizzato', null]);
+    const items = buildPreview(await readStatement('movimenti.xlsx', await xlsx(rows)), repo.state, fineco);
+    const [same, other] = items.filter((i) => i.row.iban);
+    expect([same.status, same.otherAccountId, other.status, other.type, other.otherAccountId, Boolean(other.outside)])
+      .toEqual(['duplicate', tr, 'new', 'transfer', tr, false]);
+    expect(incomplete(items)).toHaveLength(0);
+  });
+
+  it('un bonifico verso un conto non presente diventa entrata, senza bloccare', async () => {
     const repo = createRepository(memoryAdapter());
     await repo.init();
     const only = await repo.saveAccount({ name: 'TR', bank: 'Trade Republic', type: 'Altro', color: '#257de0', icon: 'wallet' }, { valueCents: 0, date: '2026-01-01' });
     const s = await readStatement('export.csv', buffer(trText()), { holder: 'Mario Rossi' });
     const items = buildPreview(s, repo.state, only);
+    expect([items[0].type, items[0].categoryId, items[0].outside, incomplete(items).length]).toEqual(['income', 'inc-altro', true, 0]);
+    setItemType(items[0], 'transfer', repo.state, only); // scelta manuale senza conto: va completata
     expect(incomplete(items)).toHaveLength(1);
-    setItemType(items[0], 'income', repo.state, only);
-    expect([incomplete(items).length, items[0].categoryId]).toEqual([0, 'inc-altro']);
-    await expect(repo.importStatement({ source: 'trade-republic', accountId: only, ...buildImport(buildPreview(s, repo.state, only), only) }))
+    await expect(repo.importStatement({ source: 'trade-republic', accountId: only, ...buildImport(items, only) }))
       .rejects.toThrow(/conto di destinazione|Scegli/);
     expect(repo.state.transactions).toHaveLength(0);
+    await repo.importStatement({ source: 'trade-republic', accountId: only, ...buildImport(buildPreview(s, repo.state, only), only) });
+    expect(repo.state.transactions.some((t) => t.type === 'income' && t.amountCents === 30000)).toBe(true);
   });
 
   it('riassume le posizioni: il BTP scaduto risulta chiuso con il suo risultato', async () => {
@@ -272,7 +291,7 @@ describe('importazione', () => {
   it('backup: nuove sezioni salvate e controllate, backup vecchi ancora validi', async () => {
     const { repo, fineco, tr } = await setup();
     const s = await readStatement('movimenti.xlsx', await xlsx(finecoRows()));
-    await repo.importStatement({ source: 'fineco', accountId: fineco, holderName: s.holder, ...buildImport(complete(buildPreview(s, repo.state, fineco), tr), fineco) });
+    await repo.importStatement({ source: 'fineco', accountId: fineco, holderName: s.holder, ...buildImport(complete(buildPreview(s, repo.state, fineco), repo.state, tr), fineco) });
     const backup = createBackup(repo.state);
     const parsed = parseBackup(JSON.stringify(backup));
     expect(parsed.ok).toBe(true);

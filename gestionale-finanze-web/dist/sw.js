@@ -1,6 +1,6 @@
 // Service worker: rende l'app disponibile offline. Generato da vite.config.js.
-const CACHE = 'finanze-930709856921';
-const FILES = ["./","./index.html","./assets/inter-latin-wght-normal-Dx4kXJAl.woff2","./assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2","./assets/index-0Y7WGH8w.js","./manifest.webmanifest","./icon.svg","./icon-192.png","./icon-512.png"];
+const CACHE = 'finanze-f3fdeea0f58f';
+const FILES = ["./","./index.html","./assets/inter-latin-wght-normal-Dx4kXJAl.woff2","./assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2","./assets/index-D2Hl1_44.js","./manifest.webmanifest","./icon.svg","./icon-192.png","./icon-512.png"];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE)

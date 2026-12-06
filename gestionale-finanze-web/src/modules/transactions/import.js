@@ -1,11 +1,11 @@
 /** Importazione dei movimenti dai file delle banche, con anteprima e scelta sui doppioni. */
 import { h, replace } from '../../ui/dom.js';
-import { button, notice, lookup } from '../../ui/components.js';
+import { button, lookup } from '../../ui/components.js';
 import { field, textInput, select } from '../../ui/fields.js';
 import { formModal, openModal, confirmDialog } from '../../ui/modal.js';
 import { toast } from '../../ui/toast.js';
 import { TX_TYPES, INVESTMENT_OPS, IMPORT_SOURCES } from '../../core/constants.js';
-import { formatMoney, formatSigned } from '../../core/money.js';
+import { formatSigned } from '../../core/money.js';
 import { formatDate } from '../../core/dates.js';
 import { compact } from '../../importing/common.js';
 import { readStatement, ImportError } from '../../importing/index.js';
@@ -59,7 +59,7 @@ export function openImportDialog(ctx) {
 
 const FILTERS = [
   { value: 'all', label: 'Tutte le righe' },
-  { value: 'duplicate', label: 'Possibili doppioni' },
+  { value: 'duplicate', label: 'Movimenti che hai già' },
   { value: 'transfer', label: 'Trasferimenti' },
   { value: 'investment', label: 'Operazioni su titoli' },
   { value: 'review', label: 'Da controllare' },
@@ -67,8 +67,8 @@ const FILTERS = [
 ];
 
 const ACTIONS = {
-  new: [{ value: 'import', label: 'Importa' }, { value: 'skip', label: 'Salta' }],
-  duplicate: [{ value: 'keep', label: 'Tieni il mio' }, { value: 'replace', label: 'Sostituisci il mio' }, { value: 'both', label: 'Tieni entrambi' }],
+  new: [{ value: 'import', label: 'Aggiungi' }, { value: 'skip', label: 'Non aggiungere' }],
+  duplicate: [{ value: 'keep', label: 'Non aggiungere (ce l\'hai già)' }, { value: 'replace', label: 'Usa quello della banca' }, { value: 'both', label: 'Tienili entrambi' }],
 };
 
 function openPreview(ctx, { statement, accountId, fileName, holder }) {
@@ -76,7 +76,7 @@ function openPreview(ctx, { statement, accountId, fileName, holder }) {
   const items = buildPreview(statement, state, accountId);
   const names = lookup(state);
   const others = state.accounts.filter((a) => !a.archived && a.id !== accountId);
-  let filter = items.some((i) => i.status === 'duplicate') ? 'duplicate' : 'all';
+  let filter = 'all';
 
   const count = (test) => items.filter(test).length;
   const counter = h('span', { class: 'muted', 'aria-live': 'polite' });
@@ -88,7 +88,7 @@ function openPreview(ctx, { statement, accountId, fileName, holder }) {
     const tx = chosen.filter((i) => i.row.kind === 'cash').length;
     const ops = chosen.length - tx;
     const replaced = count((i) => i.action === 'replace');
-    counter.textContent = `Da importare: ${tx} movimenti e ${ops} operazioni su titoli${replaced ? `; ${replaced} tuoi movimenti sostituiti` : ''}.`;
+    counter.textContent = `Verranno aggiunti ${tx} movimenti e ${ops} operazioni su titoli${replaced ? `; ${replaced} tuoi movimenti sostituiti` : ''}.`;
     if (confirm) confirm.disabled = chosen.length === 0;
   };
 
@@ -130,9 +130,9 @@ function openPreview(ctx, { statement, accountId, fileName, holder }) {
       h('td', {},
         h('span', { class: 'cell-main' }, row.description),
         row.notes && h('span', { class: 'cell-sub clamp', title: row.notes }, row.notes),
-        row.review && h('span', { class: 'cell-sub warning-text' }, 'Da controllare'),
+        item.outside && h('span', { class: 'cell-sub warning-text' }, `Bonifico verso un tuo conto che non è nel programma: registrato come ${row.amountCents > 0 ? 'entrata' : 'uscita'}.`),
         m && h('span', { class: 'cell-sub warning-text' },
-          `Già presente: «${m.description}» del ${formatDate(m.date)} (${TX_TYPES[m.type].label.toLowerCase()}${m.type === 'transfer' ? ` ${names.accountName(m.accountId)} → ${names.accountName(m.toAccountId)}` : ''})`)),
+          `Ce l'hai già: «${m.description}» del ${formatDate(m.date)} (${TX_TYPES[m.type].label.toLowerCase()}${m.type === 'transfer' ? ` ${names.accountName(m.accountId)} → ${names.accountName(m.toAccountId)}` : ''})`)),
       h('td', { class: `num nowrap ${row.amountCents > 0 ? 'positive' : 'negative'}` }, formatSigned(row.amountCents)),
       h('td', {}, proposal(item)),
       h('td', {}, action));
@@ -162,38 +162,45 @@ function openPreview(ctx, { statement, accountId, fileName, holder }) {
 
   const imported = count((i) => i.status === 'imported');
   const duplicates = count((i) => i.status === 'duplicate');
-  const transfers = count((i) => i.type === 'transfer' && i.status !== 'imported');
-  const summary = [
-    `${statement.bank} · ${names.accountName(accountId)} · ${statement.rows.length} righe`,
-    duplicates && `${duplicates} simili a movimenti che hai già`,
-    imported && `${imported} già importate (saltate)`,
-    statement.skipped && `${statement.skipped} non contabilizzate o senza importo (ignorate)`,
-  ].filter(Boolean).join(' · ');
+  const outside = count((i) => i.outside);
+  const points = [
+    duplicates && `${duplicates} movimenti li hai già (inseriti a mano o da un altro file): non vengono aggiunti di nuovo.`,
+    imported && `${imported} righe erano già state importate in precedenza: saltate.`,
+    outside && `${outside} bonifici vanno o arrivano da tuoi conti che non sono nel programma: registrati come entrate o uscite.`,
+    statement.skipped && `${statement.skipped} righe non ancora contabilizzate dalla banca: ignorate.`,
+    'I saldi dei conti non cambiano.',
+  ].filter(Boolean);
 
   const bulk = (action) => {
     items.filter((i) => i.status === 'new' && visible(i)).forEach((i) => { i.action = action; });
     draw(); updateCounter();
   };
 
+  const details = h('div', { class: 'import-details', hidden: true },
+    h('div', { class: 'filters' },
+      field('Mostra', select('filter', FILTERS.map((f) => ({ ...f, label: `${f.label} (${count((i) => matches(i, f.value))})` })), filter, {
+        onChange: (e) => { filter = e.target.value; draw(); },
+      })),
+      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Righe nuove mostrate'),
+        h('div', { class: 'inline-actions' },
+          button('Aggiungi tutte', { small: true, onClick: () => bulk('import') }),
+          button('Non aggiungere nessuna', { small: true, onClick: () => bulk('skip') })))),
+    h('div', { class: 'table-wrap import-table' }, h('table', { class: 'table' },
+      h('thead', {}, h('tr', {}, h('th', {}, 'Data'), h('th', {}, 'Descrizione'), h('th', { class: 'num' }, 'Importo'), h('th', {}, 'Come registrarla'), h('th', {}, 'Scelta'))),
+      body)));
+  const toggle = button('Controlla riga per riga (facoltativo)', {
+    variant: 'ghost', iconName: 'search', small: true,
+    onClick: () => { details.hidden = !details.hidden; toggle.lastChild.textContent = details.hidden ? 'Controlla riga per riga (facoltativo)' : 'Nascondi i dettagli'; },
+  });
+
   const modal = openModal({
-    title: 'Anteprima dell\'importazione',
+    title: `Importa da ${statement.bank} in «${names.accountName(accountId)}»`,
     size: 'wide',
     body: [
-      h('p', {}, summary),
-      duplicates > 0 && notice('Per i possibili doppioni (stessa data e stesso importo, o lo stesso bonifico visto dall\'altro conto) viene proposto di tenere il movimento che hai già. Puoi scegliere riga per riga.', 'warning'),
-      transfers > 0 && !others.length && notice('Ci sono bonifici tra i tuoi conti, ma esiste un solo conto: crea anche l\'altro conto oppure importali come entrate o uscite.', 'warning'),
-      notice(`I saldi restano quelli che inserisci tu${statement.finalBalance !== null ? ` (saldo finale indicato nel file: ${formatMoney(statement.finalBalance)})` : ''}. Trasferimenti e operazioni su titoli non entrano nelle statistiche di entrate e uscite.`),
-      h('div', { class: 'filters' },
-        field('Mostra', select('filter', FILTERS.map((f) => ({ ...f, label: `${f.label} (${count((i) => matches(i, f.value))})` })), filter, {
-          onChange: (e) => { filter = e.target.value; draw(); },
-        })),
-        h('div', { class: 'field' }, h('span', { class: 'label' }, 'Righe nuove mostrate'),
-          h('div', { class: 'inline-actions' },
-            button('Importa tutte', { small: true, onClick: () => bulk('import') }),
-            button('Salta tutte', { small: true, onClick: () => bulk('skip') })))),
-      h('div', { class: 'table-wrap import-table' }, h('table', { class: 'table' },
-        h('thead', {}, h('tr', {}, h('th', {}, 'Data'), h('th', {}, 'Descrizione'), h('th', { class: 'num' }, 'Importo'), h('th', {}, 'Come registrarla'), h('th', {}, 'Scelta'))),
-        body)),
+      h('p', { class: 'import-lead' }, h('strong', {}, 'È tutto pronto.'), ' Ho già deciso io come registrare ogni riga: puoi premere "Importa" direttamente.'),
+      h('ul', { class: 'import-summary' }, points.map((p) => h('li', {}, p))),
+      toggle,
+      details,
     ],
     footer: (close) => {
       confirm = button('Importa', {
@@ -201,8 +208,8 @@ function openPreview(ctx, { statement, accountId, fileName, holder }) {
         onClick: async () => {
           const missing = incomplete(items);
           if (missing.length) {
-            filter = 'transfer'; draw();
-            return toast(`${missing.length} righe da completare: scegli l'altro conto del trasferimento o la categoria.`, 'error');
+            filter = 'transfer'; draw(); details.hidden = false;
+            return toast(`${missing.length} trasferimenti senza l'altro conto: sceglilo oppure cambia il tipo in entrata o uscita.`, 'error');
           }
           confirm.disabled = true;
           try {

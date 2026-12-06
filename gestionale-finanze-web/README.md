@@ -14,12 +14,12 @@ In **Movimenti → Importa da banca** scegli il file esportato, così com'è:
 - **Fineco**: lista movimenti in Excel (`.xlsx`);
 - **Trade Republic**: esportazione operazioni (`.csv`).
 
-Prima di salvare compare un'anteprima, riga per riga:
+Prima di salvare compare un riepilogo: basta premere **Importa**, le scelte sono già fatte. Il controllo riga per riga è facoltativo. Le regole usate:
 
 - **I saldi non cambiano**: restano quelli che inserisci tu. Il saldo finale scritto nel file Fineco è mostrato solo come confronto.
 - **Possibili doppioni**: stessa data (o data valuta) e stesso importo di un movimento che hai già, oppure lo stesso bonifico visto dall'altro conto entro 5 giorni. Si propone di tenere il tuo; puoi sostituirlo o tenerli entrambi.
 - **Stesso file due volte**: le righe già importate vengono saltate (Trade Republic usa il proprio codice operazione, Fineco un'impronta di data, importo e descrizione).
-- **Bonifici tra i tuoi conti**: se l'ordinante o il beneficiario è l'intestatario (il nome è letto dal file Fineco o scritto da te), diventano trasferimenti, esclusi dalle statistiche. L'altro conto si sceglie una volta per IBAN: le volte successive viene proposto da solo.
+- **Bonifici tra i tuoi conti**: se l'ordinante o il beneficiario è l'intestatario (il nome è letto dal file Fineco o scritto da te), diventano trasferimenti, esclusi dalle statistiche. L'altro conto si ricava dal bonifico già importato dall'altra banca o dall'IBAN; se è un conto che non hai nel programma (o un versamento di contanti senza conto Contanti), la riga diventa un'entrata o un'uscita normale, senza bloccare.
 - **Titoli** (acquisti, vendite, cedole, dividendi, rimborsi a scadenza): vanno in **Investimenti → Operazioni su titoli importate**, separate dalla liquidità e dalle statistiche. Non cambiano il valore degli investimenti che aggiorni a mano, quindi nulla viene contato due volte. Un BTP scaduto risulta "Chiuso" con il suo risultato (rimborso + cedole − acquisto, al netto di commissioni e imposte).
 - **Categorie**: proposte dalla categoria della banca (Moneymap di Fineco) o dal tipo di operazione; si possono cambiare nell'anteprima. "Interessi" e "Imposte e commissioni" vengono create se mancano.
 
@@ -27,7 +27,7 @@ Ogni importazione si può annullare da **Impostazioni → Importazioni dalla ban
 
 ## Programma per Windows
 
-Fai doppio clic su `Finanze-Setup-1.4.0.exe`: installa l'app per il tuo utente (senza permessi di amministratore), crea il collegamento sul desktop e nel menu Start. Non serve Node.js. Il file non è firmato digitalmente: se Windows mostra "PC protetto", scegli **Ulteriori informazioni → Esegui comunque** solo se il file è quello che hai ricevuto o creato tu.
+Fai doppio clic su `Finanze-Setup-1.4.1.exe`: installa l'app per il tuo utente (senza permessi di amministratore), crea il collegamento sul desktop e nel menu Start. Non serve Node.js. Il file non è firmato digitalmente: se Windows mostra "PC protetto", scegli **Ulteriori informazioni → Esegui comunque** solo se il file è quello che hai ricevuto o creato tu.
 
 - I dati stanno in `%APPDATA%\Finanze`. La disinstallazione non li cancella.
 - Dati separati dalla versione nel browser: per spostarli usa esporta/importa backup.

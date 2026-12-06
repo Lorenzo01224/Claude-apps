@@ -88,7 +88,31 @@ export function buildPreview(statement, state, accountId) {
     if (match) Object.assign(item, { status: 'duplicate', match, action: 'keep' });
     else item.action = 'import';
   }
+  resolveTransfers(items, state, accountId);
   return items;
+}
+
+/**
+ * Completa da sola i trasferimenti senza l'altro conto, per non fare domande:
+ *  1. un bonifico già presente dall'altra parte (doppione) indica il conto e il suo IBAN;
+ *  2. le altre righe con lo stesso IBAN usano lo stesso conto;
+ *  3. se il conto non è nel programma, la riga diventa un'entrata o un'uscita.
+ */
+function resolveTransfers(items, state, accountId) {
+  const byIban = {};
+  for (const item of items) {
+    const t = item.match;
+    if (item.status !== 'duplicate' || t?.type !== 'transfer' || item.type !== 'transfer') continue;
+    item.otherAccountId ||= t.accountId === accountId ? t.toAccountId : t.accountId;
+    if (item.row.iban && item.otherAccountId) byIban[item.row.iban] = item.otherAccountId;
+  }
+  for (const item of items) {
+    if (item.status === 'imported' || item.type !== 'transfer' || item.otherAccountId) continue;
+    item.otherAccountId = byIban[item.row.iban] ?? '';
+    if (item.otherAccountId) continue;
+    setItemType(item, item.row.amountCents > 0 ? 'income' : 'expense', state, accountId);
+    item.outside = true; // l'utente può comunque scegliere "Trasferimento" e il conto
+  }
 }
 
 /** Tipi selezionabili per una riga di denaro: il segno decide entrata o uscita. */
