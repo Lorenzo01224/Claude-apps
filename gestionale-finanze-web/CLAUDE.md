@@ -15,8 +15,11 @@ Rispondi in italiano. L'utente usa Windows e il programma installato (Electron).
 A ogni versione aggiorna `package.json`, `package-lock.json`, `src/core/constants.js`, README.
 
 ## Da fare
-- Importazione movimenti Fineco (.xlsx) e Trade Republic (.csv); riferimento: commit 177a237, cartella `personal-finance-manager`.
-- Obbligazioni, solo se l'utente ne compra.
+- Obbligazioni come investimento con valore (oggi i BTP compaiono solo tra le operazioni su titoli importate), solo se l'utente ne compra.
+- Collegare le operazioni importate agli investimenti seguiti con ISIN (oggi restano un registro separato).
+
+## Importazione (1.4.0)
+Codice in `src/importing/` (lettura .xlsx senza librerie, CSV, regole Fineco e Trade Republic, anteprima) e `src/modules/transactions/import.js`. Test solo con dati inventati in `tests/import.test.js`: i file reali dell'utente non vanno mai nel repository.
 
 ## Mai verificato
-Installazione e avvio su Windows (finché l'utente non conferma); download reale dei prezzi da EODHD; Edge/Firefox.
+Installazione e avvio su Windows (finché l'utente non conferma); download reale dei prezzi da EODHD; Edge/Firefox; importazione dei file reali dentro il programma installato.

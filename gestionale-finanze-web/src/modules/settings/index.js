@@ -9,6 +9,7 @@ import { transactionsToCSV } from '../../core/csv.js';
 import { APP_VERSION, COLORS } from '../../core/constants.js';
 import { todayISO, formatDate } from '../../core/dates.js';
 import { swatches } from '../accounts/pickers.js';
+import { importHistory } from '../transactions/import.js';
 
 function categoryForm(ctx, type, category) {
   formModal({
@@ -149,6 +150,13 @@ function render(container, ctx) {
           type: 'password', maxlength: 100,
           onChange: async (e) => { await save({ apiKey: e.target.value.trim() }); toast('Chiave salvata'); },
         })))),
+    card('Importazioni dalla banca',
+      h('div', { class: 'filters' },
+        field('Il tuo nome (intestatario dei conti)', textInput('holderName', settings.holderName, {
+          maxlength: 200, placeholder: 'es. Mario Rossi',
+          onChange: async (e) => { await save({ holderName: e.target.value.trim() }); toast('Nome salvato'); },
+        }), { hint: 'Serve a riconoscere i bonifici tra i tuoi conti, che diventano trasferimenti.' })),
+      importHistory(ctx)),
     card('Categorie', h('div', { class: 'grid grid-2 flush' },
       categoryList(ctx, 'expense', 'Uscite'), categoryList(ctx, 'income', 'Entrate'))),
     card('Backup e dati', h('ul', { class: 'rows actions-list' },

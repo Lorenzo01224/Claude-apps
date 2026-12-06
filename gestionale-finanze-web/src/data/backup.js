@@ -2,12 +2,14 @@
  * Backup JSON: esportazione completa e importazione con controlli severi.
  * I record vengono ricostruiti campo per campo: nulla di sconosciuto entra nel database.
  */
-import { APP_ID, APP_VERSION, SCHEMA_VERSION, DEFAULT_SETTINGS, ACCOUNT_ICONS, TX_TYPES } from '../core/constants.js';
+import { APP_ID, APP_VERSION, SCHEMA_VERSION, DEFAULT_SETTINGS, ACCOUNT_ICONS, TX_TYPES, INVESTMENT_OPS, ASSET_CLASSES, IMPORT_SOURCES } from '../core/constants.js';
 import { isValidISO } from '../core/dates.js';
 import { MAX_CENTS } from '../core/money.js';
 import { validateLot, validatePlan, validISIN, MAX_QUANTITY, MAX_PRICE } from '../core/tracking.js';
 
-const LISTS = ['accounts', 'investments', 'snapshots', 'transactions', 'categories'];
+const LISTS = ['accounts', 'investments', 'snapshots', 'transactions', 'categories', 'investmentOps', 'imports'];
+/** Sezioni aggiunte dopo la prima versione: nei backup più vecchi mancano e valgono vuote. */
+const OPTIONAL = ['investmentOps', 'imports'];
 
 export function createBackup(state, exportedAt = new Date().toISOString()) {
   return {
@@ -36,6 +38,8 @@ const rules = {
   date: isValidISO,
   bool: (v) => typeof v === 'boolean',
   color: (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v),
+  importId: (v) => typeof v === 'string' && /^[\w:.#-]{1,200}$/.test(v),
+  int: (v) => Number.isSafeInteger(v),
 };
 
 const SCHEMAS = {
@@ -47,10 +51,18 @@ const SCHEMAS = {
   transactions: { id: 'id', type: (v) => typeof v === 'string' && Object.hasOwn(TX_TYPES, v), amountCents: 'positive', description: 'req',
     categoryId: 'optId', accountId: 'id', toAccountId: 'optId', date: 'date', notes: 'str', createdAt: 'str', updatedAt: 'str' },
   categories: { id: 'id', name: 'req', type: (v) => v === 'income' || v === 'expense', color: 'color' },
+  investmentOps: { id: 'id', importId: 'importId', importBatch: 'optId', accountId: 'id', date: 'date',
+    kind: (v) => typeof v === 'string' && Object.hasOwn(INVESTMENT_OPS, v),
+    isin: (v) => v === '' || (typeof v === 'string' && /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(v)), name: 'req',
+    assetClass: (v) => typeof v === 'string' && Object.hasOwn(ASSET_CLASSES, v),
+    quantity: (v) => rules.int(v) && Math.abs(v) <= MAX_QUANTITY, amountCents: 'cents', feeCents: 'cents', taxCents: 'cents',
+    description: 'str', notes: 'str', createdAt: 'str' },
+  imports: { id: 'id', source: (v) => typeof v === 'string' && Object.hasOwn(IMPORT_SOURCES, v), accountId: 'id',
+    fileName: 'str', importedAt: 'str', transactions: (v) => rules.int(v) && v >= 0, operations: (v) => rules.int(v) && v >= 0 },
 };
 
 const LABELS = { accounts: 'conti', investments: 'investimenti', snapshots: 'storico saldi',
-  transactions: 'movimenti', categories: 'categorie' };
+  transactions: 'movimenti', categories: 'categorie', investmentOps: 'operazioni su titoli', imports: 'importazioni' };
 
 function cleanTracking(t, where) {
   const bad = () => fail(`Dati sulle quote non validi (${where}).`);
@@ -88,6 +100,11 @@ function clean(list, kind) {
       out.capitalCents = record.capitalCents;
     }
     if (kind === 'investments' && record.tracking !== undefined) out.tracking = cleanTracking(record.tracking, where);
+    if (kind === 'transactions' && record.importId !== undefined) {
+      if (!rules.importId(record.importId) || !rules.optId(record.importBatch ?? '')) fail(`Dati di importazione non validi (${where}).`);
+      Object.assign(out, { importId: record.importId, importBatch: record.importBatch ?? '' });
+    }
+    if (kind === 'imports') out.replaced = clean(record.replaced ?? [], 'transactions');
     if (seen.has(out.id)) fail(`ID duplicato (${where}).`);
     seen.add(out.id);
     return out;
@@ -111,6 +128,14 @@ function checkReferences(d) {
   const withSnapshot = new Set(d.snapshots.map((s) => s.entityId));
   if (d.accounts.some((a) => !a.archived && !withSnapshot.has(a.id))) fail('Un conto è privo di saldo.');
   if (d.investments.some((i) => !withSnapshot.has(i.id))) fail('Un investimento è privo di valore.');
+  if (d.investmentOps.some((o) => !accounts.has(o.accountId))) fail('Un\'operazione su titoli usa un conto inesistente.');
+  if (d.imports.some((b) => !accounts.has(b.accountId))) fail('Un\'importazione usa un conto inesistente.');
+  const importIds = new Set();
+  for (const x of [...d.transactions, ...d.investmentOps]) {
+    if (!x.importId) continue;
+    if (importIds.has(x.importId)) fail('Il backup contiene due volte lo stesso movimento importato.');
+    importIds.add(x.importId);
+  }
 
   for (const t of d.transactions) {
     if (!accounts.has(t.accountId)) fail(`Il movimento "${t.description}" usa un conto inesistente.`);
@@ -132,7 +157,7 @@ export function parseBackup(jsonText) {
     if (!Number.isInteger(raw.schemaVersion) || raw.schemaVersion < 1) fail('Versione del backup non riconosciuta.');
     if (raw.schemaVersion > SCHEMA_VERSION) fail('Il backup è stato creato con una versione più recente: aggiorna l\'applicazione.');
     const data = {};
-    for (const kind of LISTS) data[kind] = clean(raw.data?.[kind], kind);
+    for (const kind of LISTS) data[kind] = clean(OPTIONAL.includes(kind) ? raw.data?.[kind] ?? [] : raw.data?.[kind], kind);
     checkReferences(data);
     const s = raw.data.settings ?? {};
     data.settings = {
@@ -141,6 +166,9 @@ export function parseBackup(jsonText) {
       recentCount: Number.isInteger(s.recentCount) && s.recentCount >= 5 && s.recentCount <= 10 ? s.recentCount : 8,
       defaultAccountId: data.accounts.some((a) => a.id === s.defaultAccountId && !a.archived) ? s.defaultAccountId : '',
       lastBackupAt: rules.str(s.lastBackupAt) ? s.lastBackupAt : '',
+      holderName: typeof s.holderName === 'string' ? s.holderName.slice(0, 200) : '',
+      ibanAccounts: Object.fromEntries(Object.entries(s.ibanAccounts && typeof s.ibanAccounts === 'object' ? s.ibanAccounts : {})
+        .filter(([iban, id]) => /^[A-Z0-9]{15,34}$/.test(iban) && data.accounts.some((a) => a.id === id && !a.archived))),
     };
     return {
       ok: true,

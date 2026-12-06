@@ -8,6 +8,7 @@ import { filterTransactions, sortByDateDesc, totals } from '../../core/finance.j
 import { formatMoney, formatSigned } from '../../core/money.js';
 import { formatDate } from '../../core/dates.js';
 import { openTransactionForm } from './form.js';
+import { openImportDialog } from './import.js';
 
 const PAGE = 100;
 const NONE = { search: '', type: '', categoryId: '', accountId: '', from: '', to: '' };
@@ -73,6 +74,7 @@ function render(container, ctx) {
 
   mount(container, 
     pageHeader('Movimenti', 'Storico cronologico, dal più recente',
+      button('Importa da banca', { iconName: 'upload', onClick: () => openImportDialog(ctx) }),
       button('Nuova operazione', { variant: 'primary', iconName: 'plus', onClick: () => openTransactionForm(ctx) })),
     card(null, bar, results));
   update();

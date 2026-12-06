@@ -7,9 +7,27 @@ Applicazione web che funziona nel tuo browser: nessun server remoto, nessun acco
 - **Piattaforma**: si sceglie tra i conti inseriti (o "Altro…"). Registrare un investimento non cambia il saldo del conto.
 - **PAC mensile** (pulsante calendario, solo per gli strumenti con ISIN): importo, commissioni e prossima data. Alla scadenza l'app propone la rata, che va controllata e confermata. Nulla è registrato da solo.
 
+## Importare i movimenti dalla banca
+
+In **Movimenti → Importa da banca** scegli il file esportato, così com'è:
+
+- **Fineco**: lista movimenti in Excel (`.xlsx`);
+- **Trade Republic**: esportazione operazioni (`.csv`).
+
+Prima di salvare compare un'anteprima, riga per riga:
+
+- **I saldi non cambiano**: restano quelli che inserisci tu. Il saldo finale scritto nel file Fineco è mostrato solo come confronto.
+- **Possibili doppioni**: stessa data (o data valuta) e stesso importo di un movimento che hai già, oppure lo stesso bonifico visto dall'altro conto entro 5 giorni. Si propone di tenere il tuo; puoi sostituirlo o tenerli entrambi.
+- **Stesso file due volte**: le righe già importate vengono saltate (Trade Republic usa il proprio codice operazione, Fineco un'impronta di data, importo e descrizione).
+- **Bonifici tra i tuoi conti**: se l'ordinante o il beneficiario è l'intestatario (il nome è letto dal file Fineco o scritto da te), diventano trasferimenti, esclusi dalle statistiche. L'altro conto si sceglie una volta per IBAN: le volte successive viene proposto da solo.
+- **Titoli** (acquisti, vendite, cedole, dividendi, rimborsi a scadenza): vanno in **Investimenti → Operazioni su titoli importate**, separate dalla liquidità e dalle statistiche. Non cambiano il valore degli investimenti che aggiorni a mano, quindi nulla viene contato due volte. Un BTP scaduto risulta "Chiuso" con il suo risultato (rimborso + cedole − acquisto, al netto di commissioni e imposte).
+- **Categorie**: proposte dalla categoria della banca (Moneymap di Fineco) o dal tipo di operazione; si possono cambiare nell'anteprima. "Interessi" e "Imposte e commissioni" vengono create se mancano.
+
+Ogni importazione si può annullare da **Impostazioni → Importazioni dalla banca**: i movimenti eventualmente sostituiti tornano al loro posto. Le importazioni sono incluse nel backup.
+
 ## Programma per Windows
 
-Fai doppio clic su `Finanze-Setup-1.3.0.exe`: installa l'app per il tuo utente (senza permessi di amministratore), crea il collegamento sul desktop e nel menu Start. Non serve Node.js. Il file non è firmato digitalmente: se Windows mostra "PC protetto", scegli **Ulteriori informazioni → Esegui comunque** solo se il file è quello che hai ricevuto o creato tu.
+Fai doppio clic su `Finanze-Setup-1.4.0.exe`: installa l'app per il tuo utente (senza permessi di amministratore), crea il collegamento sul desktop e nel menu Start. Non serve Node.js. Il file non è firmato digitalmente: se Windows mostra "PC protetto", scegli **Ulteriori informazioni → Esegui comunque** solo se il file è quello che hai ricevuto o creato tu.
 
 - I dati stanno in `%APPDATA%\Finanze`. La disinstallazione non li cancella.
 - Dati separati dalla versione nel browser: per spostarli usa esporta/importa backup.

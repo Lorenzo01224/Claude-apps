@@ -4,12 +4,16 @@
  * Ogni write è una singola transazione: o riesce tutta o non cambia nulla.
  */
 export const DB_NAME = 'finanze-personali';
-export const DB_VERSION = 1;
-export const STORES = ['accounts', 'investments', 'snapshots', 'transactions', 'categories', 'settings'];
+export const DB_VERSION = 2;
+export const STORES = ['accounts', 'investments', 'snapshots', 'transactions', 'categories', 'settings', 'investmentOps', 'imports'];
 
 /** Migrazioni dello schema: per un nuovo modulo (es. budget) aggiungere una voce. */
 const MIGRATIONS = {
   1: (db) => ['accounts', 'investments', 'snapshots', 'transactions', 'categories', 'settings']
+    .forEach((name) => db.createObjectStore(name, { keyPath: 'id' })),
+  // 1.4.0: operazioni su titoli importate e storico delle importazioni. I dati esistenti restano.
+  2: (db) => ['investmentOps', 'imports']
+    .filter((name) => !db.objectStoreNames.contains(name))
     .forEach((name) => db.createObjectStore(name, { keyPath: 'id' })),
 };
 

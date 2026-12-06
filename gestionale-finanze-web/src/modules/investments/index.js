@@ -12,6 +12,7 @@ import { todayISO, formatDate } from '../../core/dates.js';
 import { platformInput } from './platform.js';
 import { openPlanForm, planBanners } from './plan.js';
 import { openTrackedForm, openLotForm, openPriceForm, openTrackedDetail } from './tracked.js';
+import { importedOperations } from './imported.js';
 import { refreshPrices } from '../../app/refreshPrices.js';
 import { pricesAvailable } from '../../data/prices.js';
 import { formatQuantity, formatPrice, buildSeries } from '../../core/tracking.js';
@@ -137,7 +138,7 @@ function render(container, ctx) {
       },
     }), add(), addTracked()));
   if (!summary.items.length) {
-    mount(container, card(null, empty('Nessun investimento registrato.', addTracked())));
+    mount(container, card(null, empty('Nessun investimento registrato.', addTracked())), importedOperations(ctx));
     return;
   }
   mount(container, planBanners(ctx),
@@ -171,6 +172,7 @@ function render(container, ctx) {
             onClick: () => (i.tracking ? openTrackedDetail(ctx, i) : historyDialog(ctx, i)) }),
           button('', { variant: 'ghost', iconName: 'pencil', small: true, title: `Modifica ${i.name}`, onClick: () => investmentForm(ctx, i) }),
           button('', { variant: 'ghost', iconName: 'trash', small: true, title: `Elimina ${i.name}`, onClick: () => remove(ctx, i) })))))))),
+    importedOperations(ctx),
     notice('Gli investimenti entrano nel patrimonio al valore attuale. Registrare un investimento non crea alcuna spesa; per spostare denaro tra conti usa un trasferimento.'));
 }
 
