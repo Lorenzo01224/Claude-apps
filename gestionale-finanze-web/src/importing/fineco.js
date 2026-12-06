@@ -11,7 +11,7 @@ const MONEYMAP = {
   'hotel ristoranti e viaggi': 'exp-ristoranti',
   trasporti: 'exp-trasporti',
   'salute e bellezza': 'exp-salute',
-  'tasse e tributi': 'exp-imposte',
+  'tasse e tributi': 'exp-tasse', // pagamenti alla pubblica amministrazione, non costi della banca
 };
 const MONEYMAP_WORDS = [['aliment', 'exp-alimentari'], ['supermercat', 'exp-alimentari'], ['casa', 'exp-casa'], ['abbonament', 'exp-abbonamenti']];
 const INCOME_MONEYMAP = { stipendio: 'inc-stipendio', rimborsi: 'inc-rimborsi', 'regali e donazioni': 'inc-regali' };
@@ -124,5 +124,22 @@ export function parseFineco(rows, options = {}) {
       ...(info.kind === 'investment' ? { op: { ...info.op, amountCents: amount, feeCents: 0, taxCents: 0 } } : {}),
     });
   });
-  return { bank: 'Fineco', source: 'fineco', holder, finalBalance, skipped, rows: uniqueIds(parsed) };
+  const { rows: kept, netted } = netFees(parsed);
+  return { bank: 'Fineco', source: 'fineco', holder, finalBalance, skipped, netted, rows: uniqueIds(kept) };
+}
+
+/**
+ * Il canone mensile e lo sconto che lo azzera sono due righe che si annullano:
+ * contarle gonfierebbe sia le spese sia le entrate, quindi non si importano.
+ */
+function netFees(rows) {
+  const month = (r) => r.notes.match(/(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\s+\d{4}/i)?.[0].toLowerCase();
+  const fees = rows.filter((r) => /^canone mensile/i.test(r.description) && r.amountCents < 0 && month(r));
+  const drop = new Set();
+  for (const fee of fees) {
+    const discount = rows.find((r) => !drop.has(r) && /^sconto canone/i.test(r.description)
+      && r.amountCents === -fee.amountCents && month(r) === month(fee));
+    if (discount) { drop.add(fee); drop.add(discount); }
+  }
+  return { rows: rows.filter((r) => !drop.has(r)), netted: drop.size / 2 };
 }

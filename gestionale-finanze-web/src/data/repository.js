@@ -99,7 +99,10 @@ export function createRepository(adapter, { onExternalChange } = {}) {
 
     async setBalance(accountId, balance) {
       check(V.validateBalance(balance));
-      if (!find('accounts', accountId)) throw new Error('Conto inesistente');
+      const account = find('accounts', accountId);
+      if (!account) throw new Error('Conto inesistente');
+      // un conto eliminato (archiviato) non ha più saldi: un saldo resterebbe orfano
+      if (account.archived) throw new ValidationError({ balance: 'Il conto è stato eliminato.' });
       await commit([put('snapshots', {
         id: snapshotId(accountId, balance.date), entityType: 'account', entityId: accountId,
         date: balance.date, valueCents: balance.valueCents, recordedAt: now(),
@@ -440,7 +443,11 @@ export function createRepository(adapter, { onExternalChange } = {}) {
       .filter((id) => id !== skipId && find('accounts', id)?.archived
         && !remaining.some((t) => t.accountId === id || t.toAccountId === id)
         && !state.investmentOps.some((o) => o.accountId === id))
-      .flatMap((id) => [del('accounts', id), ...state.imports.filter((b) => b.accountId === id).map((b) => del('imports', b.id))]);
+      .flatMap((id) => [
+        del('accounts', id),
+        ...state.snapshots.filter((s) => s.entityId === id).map((s) => del('snapshots', s.id)),
+        ...state.imports.filter((b) => b.accountId === id).map((b) => del('imports', b.id)),
+      ]);
   }
 
   return repo;

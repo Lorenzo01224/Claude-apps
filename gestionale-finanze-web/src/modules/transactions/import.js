@@ -168,6 +168,7 @@ function openPreview(ctx, { statement, accountId, fileName, holder }) {
     imported && `${imported} righe erano già state importate in precedenza: saltate.`,
     outside && `${outside} bonifici vanno o arrivano da tuoi conti che non sono nel programma: registrati come entrate o uscite.`,
     statement.skipped && `${statement.skipped} righe non ancora contabilizzate dalla banca: ignorate.`,
+    statement.netted && `${statement.netted} canoni mensili azzerati dallo sconto della banca: non importati, perché non hai pagato nulla.`,
     'I saldi dei conti non cambiano.',
   ].filter(Boolean);
 

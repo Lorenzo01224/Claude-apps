@@ -1,6 +1,6 @@
 export const APP_ID = 'finanze-personali';
 export const APP_NAME = 'Finanze';
-export const APP_VERSION = '1.4.1';
+export const APP_VERSION = '1.4.2';
 export const SCHEMA_VERSION = 3;
 
 export const TX_TYPES = {
@@ -36,6 +36,7 @@ export const DEFAULT_CATEGORIES = [
   cat('exp-casa', 'Casa', 'expense', '#008a17'),
   cat('exp-ristoranti', 'Ristoranti', 'expense', '#ec4647'),
   cat('exp-imposte', 'Imposte e commissioni', 'expense', '#f2a600'),
+  cat('exp-tasse', 'Tasse e tributi', 'expense', '#6a4ce2'),
   cat('exp-altro', 'Altre spese', 'expense', '#64748b'),
 ];
 

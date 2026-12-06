@@ -121,5 +121,5 @@ export function parseTradeRepublic(text, { holder = '' } = {}) {
       ...(info.kind === 'investment' ? { op: { ...info.op, amountCents: amount, feeCents: fee, taxCents: tax } } : {}),
     });
   });
-  return { bank: 'Trade Republic', source: 'trade-republic', holder: '', finalBalance: null, skipped, rows: parsed };
+  return { bank: 'Trade Republic', source: 'trade-republic', holder: '', finalBalance: null, skipped, netted: 0, rows: parsed };
 }

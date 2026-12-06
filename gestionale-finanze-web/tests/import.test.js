@@ -174,6 +174,19 @@ describe('lettura dei file', () => {
     expect(by['tr:tx-9'].op.kind).toBe('dividend');
     expect(by['tr:tx-9'].notes).toContain('0.55 USD');
   });
+  it('Fineco: canone e sconto dello stesso mese si annullano; i tributi non sono commissioni', async () => {
+    const rows = finecoRows();
+    rows.push(
+      [serial('2026-02-05'), serial('2026-01-31'), null, -6.95, 'Canone Mensile Conto', 'Canone Mensile Conto Gennaio 2026', 'Contabilizzato', 'Altre spese'],
+      [serial('2026-02-05'), serial('2026-01-31'), 6.95, null, 'Sconto Canone Mensile', 'Sconto Canone Mensile Gennaio 2026', 'Contabilizzato', 'Rimborsi'],
+      [serial('2026-03-05'), serial('2026-02-28'), null, -6.95, 'Canone Mensile Conto', 'Canone Mensile Conto Febbraio 2026', 'Contabilizzato', 'Altre spese'],
+      [serial('2026-01-20'), serial('2026-01-19'), null, -30, 'Pagamento Visa Debit', 'PAGAMENTO ENTE ESEMPIO IT Carta N. ***** 123', 'Contabilizzato', 'Tasse e tributi'],
+    );
+    const s = await readStatement('movimenti.xlsx', await xlsx(rows));
+    expect(s.netted).toBe(1);
+    expect(s.rows.filter((r) => /canone/i.test(r.description)).map((r) => r.notes)).toEqual(['Canone Mensile Conto Febbraio 2026']);
+    expect(s.rows.at(-1).category).toBe('exp-tasse');
+  });
   it('senza il nome dell\'intestatario i bonifici restano entrate da controllare', async () => {
     const s = await readStatement('export.csv', buffer(trText()));
     expect([s.rows[0].suggested, s.rows[0].review]).toEqual(['income', true]);
