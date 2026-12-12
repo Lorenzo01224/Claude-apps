@@ -1,0 +1,37 @@
+/** Spiegazioni in parole semplici dei numeri mostrati nei riquadri (icona "?"). */
+const LIQUIDITY = 'La somma dei saldi dei tuoi conti, ognuno all\'ultima data in cui l\'hai aggiornato. Entrate e uscite registrate non cambiano i saldi: li aggiorni tu con "Aggiorna saldo".';
+
+export const HELP = {
+  'Patrimonio complessivo': 'Quanto possiedi in tutto: saldi dei conti più valore attuale degli investimenti. I movimenti, anche quelli importati dalla banca, non lo cambiano.',
+  'Liquidità nei conti': LIQUIDITY,
+  'Liquidità totale': LIQUIDITY,
+  Investimenti: 'Il valore attuale degli investimenti della sezione Investimenti (inserito a mano o calcolato dalle quotazioni). Le operazioni su titoli importate dalla banca non sono comprese, per non contarle due volte.',
+  Entrate: 'Il totale dei soldi entrati nel periodo: stipendio, bonifici ricevuti, rimborsi, interessi. Non comprende i trasferimenti tra i tuoi conti, né cedole e dividendi (stanno negli Investimenti).',
+  Uscite: 'Il totale delle spese nel periodo. Non comprende i trasferimenti tra i tuoi conti né gli acquisti di titoli, che sono investimenti e non spese.',
+  Differenza: 'Entrate meno uscite. Se è positiva hai messo da parte dei soldi; se è negativa hai speso più di quanto è entrato.',
+  'Variazione uscite': 'Di quanto sono cambiate le uscite rispetto al mese precedente, in percentuale. "n.d." quando il mese precedente non ha uscite.',
+  'Categoria con maggiore spesa': 'La categoria in cui hai speso di più nel periodo scelto e la sua quota sul totale delle uscite.',
+  'Mese con maggiore spesa': 'Il mese del periodo scelto con le uscite più alte.',
+  'Saldo dichiarato': 'L\'ultimo saldo che hai scritto per questo conto. Per cambiarlo usa "Aggiorna saldo": i movimenti non lo modificano.',
+  'Capitale investito': 'Quanto hai messo negli investimenti: prezzo pagato più commissioni, oppure il capitale che hai inserito a mano.',
+  'Valore attuale': 'Quanto valgono oggi gli investimenti: all\'ultimo prezzo di chiusura disponibile oppure all\'ultimo valore inserito a mano.',
+  'Guadagno / perdita': 'Valore attuale meno capitale investito. Cedole e dividendi incassati non sono compresi.',
+  // 1.5.0: budget e nuove analisi
+  'Tasso di risparmio': 'La parte delle entrate che non hai speso: (entrate meno uscite) diviso entrate. Per esempio 20% vuol dire che su 100 € entrati ne hai messi da parte 20. "n.d." se nel periodo non ci sono entrate.',
+  'Tasso di risparmio mese per mese': 'Per ogni mese, la parte delle entrate che non hai speso. Sotto lo zero hai speso più di quanto è entrato. I mesi senza entrate non hanno un valore.',
+  'Budget del mese': 'La somma dei tetti di spesa che hai fissato per le categorie.',
+  'Speso nelle categorie con budget': 'Quanto hai già speso questo mese nelle sole categorie che hanno un budget.',
+  'Previsione di fine mese': 'Una stima di quanto avrai speso in tutto a fine mese. Somma: quello che hai già speso, le spese ricorrenti non ancora addebitate (abbonamenti, bollette) e le altre spese proiettate al ritmo di questo mese. All\'inizio del mese pesa di più la tua media dei mesi precedenti, verso la fine il ritmo reale.',
+  'Rimane nel budget': 'Quanto puoi ancora spendere questo mese nelle categorie con budget: budget meno speso. Se è negativo hai superato il totale.',
+  'Spese ricorrenti in arrivo': 'Abbonamenti e altri pagamenti ricorrenti che di solito arrivano in questo periodo del mese ma non sono ancora stati registrati. L\'importo è quello tipico degli ultimi pagamenti.',
+  'Budget per categoria': 'Per ogni categoria con un budget: la barra mostra quanto hai già speso del tetto. "A rischio" vuol dire che non l\'hai ancora superato ma, al ritmo attuale, lo supererai entro fine mese.',
+  'Categorie senza budget': 'Le categorie in cui hai speso questo mese senza un tetto. Accanto vedi la media degli ultimi mesi, utile per scegliere un budget realistico.',
+  'Spese ricorrenti e abbonamenti': 'Pagamenti allo stesso beneficiario che tornano circa ogni mese (almeno 3 volte) o circa ogni anno (almeno 2), con importi simili. Sono riconosciuti in automatico dalla descrizione dei movimenti: nulla viene registrato da solo.',
+  'Spese ricorrenti attive': 'Quante spese ricorrenti sono ancora in corso, cioè con l\'ultimo pagamento arrivato quando atteso.',
+  'Regole di categorizzazione': 'Se la descrizione o le note di un movimento contengono il testo della regola, il movimento va nella categoria scelta. Le regole valgono per le nuove importazioni dalla banca e, se premi "Applica", anche per i movimenti già registrati. Maiuscole e minuscole non contano; vale la prima regola che corrisponde.',
+  'Costo mensile delle ricorrenti': 'Quanto pesano in media al mese le spese ricorrenti ancora attive. Quelle annuali sono divise per 12.',
+  'Costo annuo delle ricorrenti': 'Quanto ti costano in un anno le spese ricorrenti ancora attive: le mensili moltiplicate per 12 più le annuali.',
+  'Dove spendi di più': 'I beneficiari (negozi, servizi, persone) a cui hai pagato di più nel periodo scelto. Sono raggruppati in base alla descrizione del movimento, togliendo parole come "Pagamento", "Carta" o le date.',
+  'Spesa rispetto alla tua media': 'Per ogni categoria confronta la spesa del mese con la tua media mensile dei 6 mesi precedenti (o meno, se i dati sono più recenti). Per il mese in corso usa la previsione di fine mese, così il confronto è alla pari.',
+  Rendimento: 'Il guadagno o la perdita in percentuale sul capitale investito. "n.d." se il capitale è zero.',
+};

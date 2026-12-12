@@ -9,6 +9,8 @@ import { transactionsToCSV } from '../../core/csv.js';
 import { APP_VERSION, COLORS } from '../../core/constants.js';
 import { todayISO, formatDate } from '../../core/dates.js';
 import { swatches } from '../accounts/pickers.js';
+import { importHistory } from '../transactions/import.js';
+import { ruleMatches, ruleChanges } from '../../core/insights.js';
 
 function categoryForm(ctx, type, category) {
   formModal({
@@ -51,6 +53,67 @@ function categoryList(ctx, type, title) {
       h('span', {},
         button('', { variant: 'ghost', iconName: 'pencil', small: true, title: `Modifica ${c.name}`, onClick: () => categoryForm(ctx, type, c) }),
         button('', { variant: 'ghost', iconName: 'trash', small: true, title: `Elimina ${c.name}`, onClick: () => removeCategory(ctx, c) }))))));
+}
+
+function ruleForm(ctx, rule) {
+  const { categories } = ctx.state;
+  const options = [
+    ...categories.filter((c) => c.type === 'expense').sort((a, b) => a.name.localeCompare(b.name, 'it')).map((c) => ({ value: c.id, label: `Uscita · ${c.name}` })),
+    ...categories.filter((c) => c.type === 'income').sort((a, b) => a.name.localeCompare(b.name, 'it')).map((c) => ({ value: c.id, label: `Entrata · ${c.name}` })),
+  ];
+  formModal({
+    title: rule ? 'Modifica regola' : 'Nuova regola',
+    size: 'narrow',
+    fields: [
+      field('Se la descrizione contiene', textInput('text', rule?.text ?? '', { maxlength: 100, placeholder: 'es. ESSELUNGA' }), { name: 'text', wide: true, hint: 'Maiuscole e minuscole non contano.' }),
+      field('Allora la categoria è', select('categoryId', options, rule?.categoryId ?? options[0]?.value), { name: 'categoryId', wide: true }),
+    ],
+    async onSubmit(form) {
+      const id = await ctx.repo.saveRule({ id: rule?.id, text: form.elements.text.value, categoryId: form.elements.categoryId.value });
+      const saved = ctx.state.settings.rules.find((r) => r.id === id);
+      const pending = ruleChanges(ctx.state.transactions, [saved], ctx.state.categories).length;
+      if (!pending) return toast('Regola salvata');
+      const ok = await confirmDialog({
+        title: 'Applicare la regola ai movimenti già registrati?',
+        message: `${pending} movimenti contengono "${saved.text}" ma hanno un'altra categoria. Vuoi spostarli in "${ctx.state.categories.find((c) => c.id === saved.categoryId)?.name}"?`,
+        confirmLabel: 'Sposta', danger: false,
+      });
+      if (ok) toast(`Regola salvata: ${await ctx.repo.applyRules([id])} movimenti aggiornati`);
+      else toast('Regola salvata: varrà per le prossime importazioni');
+    },
+  });
+}
+
+async function applyAllRules(ctx) {
+  const { transactions, settings, categories } = ctx.state;
+  const pending = ruleChanges(transactions, settings.rules, categories).length;
+  if (!pending) return toast('Tutti i movimenti rispettano già le regole.');
+  const ok = await confirmDialog({
+    title: 'Applicare le regole?',
+    message: `${pending} movimenti cambieranno categoria in base alle regole. Gli importi non cambiano.`,
+    confirmLabel: 'Applica', danger: false,
+  });
+  if (ok) toast(`${await ctx.repo.applyRules()} movimenti aggiornati`);
+}
+
+function rulesCard(ctx) {
+  const { settings, transactions, categories } = ctx.state;
+  const name = (id) => categories.find((c) => c.id === id);
+  return card('Regole di categorizzazione',
+    h('div', { class: 'card-head' },
+      h('p', { class: 'muted' }, 'Esempio: se la descrizione contiene "ESSELUNGA", la categoria è Alimentari. Valgono per le nuove importazioni dalla banca.'),
+      h('span', { class: 'button-row' },
+        settings.rules.length > 0 && button('Applica ai movimenti esistenti', { iconName: 'wand', small: true, onClick: () => applyAllRules(ctx) }),
+        button('Aggiungi', { iconName: 'plus', small: true, 'aria-label': 'Aggiungi regola', onClick: () => ruleForm(ctx) }))),
+    settings.rules.length
+      ? h('ul', { class: 'rows' }, settings.rules.map((r) => h('li', {},
+        h('span', {}, h('span', { class: 'rule-text' }, r.text), ' → ',
+          h('span', { class: 'tag' }, dot(name(r.categoryId)?.color ?? '#64748b'), name(r.categoryId)?.name ?? '?'),
+          h('span', { class: 'muted' }, ` · ${ruleMatches(transactions, r, categories)} movimenti`)),
+        h('span', {},
+          button('', { variant: 'ghost', iconName: 'pencil', small: true, title: `Modifica la regola ${r.text}`, onClick: () => ruleForm(ctx, r) }),
+          button('', { variant: 'ghost', iconName: 'trash', small: true, title: `Elimina la regola ${r.text}`, onClick: async () => { await ctx.repo.deleteRule(r.id); toast('Regola eliminata'); } })))))
+      : h('p', { class: 'hint' }, 'Nessuna regola. Aggiungine una per non dover correggere a mano le categorie dopo ogni importazione.'));
 }
 
 async function exportBackup(ctx) {
@@ -149,8 +212,16 @@ function render(container, ctx) {
           type: 'password', maxlength: 100,
           onChange: async (e) => { await save({ apiKey: e.target.value.trim() }); toast('Chiave salvata'); },
         })))),
+    card('Importazioni dalla banca',
+      h('div', { class: 'filters' },
+        field('Il tuo nome (intestatario dei conti)', textInput('holderName', settings.holderName, {
+          maxlength: 200, placeholder: 'es. Mario Rossi',
+          onChange: async (e) => { await save({ holderName: e.target.value.trim() }); toast('Nome salvato'); },
+        }), { hint: 'Serve a riconoscere i bonifici tra i tuoi conti, che diventano trasferimenti.' })),
+      importHistory(ctx)),
     card('Categorie', h('div', { class: 'grid grid-2 flush' },
       categoryList(ctx, 'expense', 'Uscite'), categoryList(ctx, 'income', 'Entrate'))),
+    rulesCard(ctx),
     card('Backup e dati', h('ul', { class: 'rows actions-list' },
       action('Backup completo (JSON)', settings.lastBackupAt ? `Ultimo backup: ${formatDate(settings.lastBackupAt)}` : 'Non hai ancora esportato un backup.',
         button('Esporta backup', { variant: 'primary', iconName: 'download', onClick: () => exportBackup(ctx) })),

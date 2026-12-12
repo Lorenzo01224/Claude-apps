@@ -2,7 +2,7 @@ import {
   createElement, LayoutDashboard, Wallet, ArrowLeftRight, ChartColumn, TrendingUp, Settings, Plus, Pencil, Trash2,
   Landmark, Banknote, CreditCard, PiggyBank, Mail, Smartphone, Coins, Sun, Moon, Search, Download, Upload,
   RotateCcw, ArrowUpRight, ArrowDownRight, X, Info, TriangleAlert, CalendarDays, ChevronLeft, ChevronRight,
-  RefreshCw, History, ShieldCheck, Check, ArrowRight,
+  RefreshCw, History, ShieldCheck, Check, ArrowRight, Target, Repeat, Wand2,
 } from 'lucide';
 
 const ICONS = {
@@ -12,7 +12,7 @@ const ICONS = {
   sun: Sun, moon: Moon, search: Search, download: Download, upload: Upload, restore: RotateCcw,
   up: ArrowUpRight, down: ArrowDownRight, close: X, info: Info, warning: TriangleAlert, calendar: CalendarDays,
   prev: ChevronLeft, next: ChevronRight, refresh: RefreshCw, history: History, shield: ShieldCheck,
-  check: Check, arrow: ArrowRight,
+  check: Check, arrow: ArrowRight, target: Target, repeat: Repeat, wand: Wand2,
 };
 
 export function icon(name, size = 18) {

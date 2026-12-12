@@ -81,7 +81,9 @@ export function barChart(labels, series, label) {
   }), label, 260);
 }
 
-export function lineChart(labels, series, label, { fromZero = true } = {}) {
+/** Con `percent` i valori sono percentuali (null = non calcolabile) invece che centesimi. */
+export function lineChart(labels, series, label, { fromZero = true, percent = false } = {}) {
+  if (percent) return percentLine(labels, series, label);
   return mount(() => ({
     type: 'line',
     data: {
@@ -94,6 +96,26 @@ export function lineChart(labels, series, label, { fromZero = true } = {}) {
     options: {
       ...baseOptions(), scales: fromZero ? axes() : { ...axes(), y: { ...axes().y, beginAtZero: false, ticks: { callback: (v) => `${v.toLocaleString('it-IT')} €` } } }, interaction: { mode: 'index', intersect: false },
       plugins: { legend, tooltip: tooltip((c) => ` ${c.dataset.label}: ${formatMoney(Math.round(c.raw * 100))}`) },
+    },
+  }), label, 260);
+}
+
+function percentLine(labels, series, label) {
+  const pct = (v) => `${v.toLocaleString('it-IT', { maximumFractionDigits: 1 })}%`;
+  return mount(() => ({
+    type: 'line',
+    data: {
+      labels,
+      datasets: series.map((s) => ({
+        label: s.label, data: s.values.map((v) => (v === null ? null : Math.round(v * 10) / 10)),
+        borderColor: css(s.token), backgroundColor: css(s.token), borderWidth: 2, spanGaps: false,
+        pointRadius: labels.length > 30 ? 0 : 3.5, pointHoverRadius: 5, tension: 0,
+      })),
+    },
+    options: {
+      ...baseOptions(), interaction: { mode: 'index', intersect: false },
+      scales: { ...axes(), y: { ...axes().y, ticks: { ...axes().y?.ticks, callback: (v) => pct(v) } } },
+      plugins: { legend, tooltip: tooltip((c) => ` ${c.dataset.label}: ${pct(c.raw)}`) },
     },
   }), label, 260);
 }

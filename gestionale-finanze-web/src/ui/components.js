@@ -3,6 +3,7 @@ import { h } from './dom.js';
 import { icon } from './icons.js';
 import { formatMoney, formatSigned, formatPercent } from '../core/money.js';
 import { formatDate } from '../core/dates.js';
+import { HELP } from './help.js';
 
 export const button = (label, { variant = 'secondary', iconName, onClick, type = 'button', title, small, ...rest } = {}) =>
   h('button', {
@@ -15,12 +16,30 @@ export const pageHeader = (title, subtitle, ...actions) =>
     h('div', {}, h('h1', {}, title), subtitle && h('p', { class: 'muted' }, subtitle)),
     h('div', { class: 'actions' }, actions));
 
+/** Riquadro con titolo; se per il titolo esiste una spiegazione compare l'icona "?". */
 export const card = (title, ...content) =>
-  h('section', { class: 'card' }, title && h('h2', { class: 'card-title' }, title), content);
+  h('section', { class: 'card' }, title && h('h2', { class: 'card-title' }, title, HELP[title] && helpTip(HELP[title], `Cosa significa "${title}"?`)), content);
 
-export const stat = (label, value, { tone, hint, hero } = {}) =>
+/** Icona "?" con una spiegazione: si apre passando sopra, con il tasto Tab o toccando. */
+export function helpTip(text, label = 'Cosa significa?') {
+  const tip = h('span', { class: 'help-pop', role: 'tooltip' }, text);
+  const wrap = h('span', { class: 'help' },
+    h('button', {
+      type: 'button', class: 'help-btn', 'aria-label': label, 'aria-expanded': 'false',
+      onClick: (e) => {
+        const open = !wrap.classList.contains('open');
+        document.querySelectorAll('.help.open').forEach((x) => x.classList.remove('open'));
+        wrap.classList.toggle('open', open);
+        e.currentTarget.setAttribute('aria-expanded', String(open));
+      },
+      onBlur: () => wrap.classList.remove('open'),
+    }, '?'), tip);
+  return wrap;
+}
+
+export const stat = (label, value, { tone, hint, hero, help = HELP[label] } = {}) =>
   h('div', { class: `card stat${hero ? ' stat-hero' : ''}` },
-    h('span', { class: 'stat-label' }, label),
+    h('span', { class: 'stat-label' }, label, help && helpTip(help, `Cosa significa "${label}"?`)),
     h('strong', { class: `stat-value ${tone ?? ''}` }, value),
     hint && h('span', { class: 'stat-hint' }, hint));
 
