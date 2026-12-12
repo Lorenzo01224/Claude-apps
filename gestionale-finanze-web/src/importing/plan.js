@@ -7,6 +7,7 @@
  */
 import { DEFAULT_CATEGORIES } from '../core/constants.js';
 import { compact, abiOf, BANKS_BY_ABI } from './common.js';
+import { ruleCategory } from '../core/insights.js';
 
 const TRANSFER_DAYS = 5; // un bonifico può arrivare qualche giorno dopo la partenza
 
@@ -32,6 +33,12 @@ export function resolveCategory(state, defaultId, type) {
     if (hit) return hit.id;
   }
   return options[0]?.id ?? '';
+}
+
+/** Le regole dell'utente hanno la precedenza sulla categoria proposta dalla banca. */
+function categoryFor(state, row, defaultId, type) {
+  const own = ruleCategory(state.settings?.rules, row, type, state.categories);
+  return own ?? resolveCategory(state, defaultId, type);
 }
 
 /**
@@ -83,7 +90,7 @@ export function buildPreview(statement, state, accountId) {
     const match = take((t) => same(t) && (t.date === row.date || t.date === row.valueDate))
       ?? (row.suggested === 'transfer' ? take((t) => same(t) && t.type === 'transfer' && days(t.date, row.date) <= TRANSFER_DAYS) : null);
     item.type = row.suggested;
-    item.categoryId = row.suggested === 'transfer' ? '' : resolveCategory(state, row.category, row.suggested);
+    item.categoryId = row.suggested === 'transfer' ? '' : categoryFor(state, row, row.category, row.suggested);
     item.otherAccountId = row.suggested === 'transfer' ? guessAccount(row, state, accountId) : '';
     if (match) Object.assign(item, { status: 'duplicate', match, action: 'keep' });
     else item.action = 'import';
@@ -126,7 +133,7 @@ export function setItemType(item, type, state, accountId) {
     item.otherAccountId ||= guessAccount(item.row, state, accountId);
   } else {
     const wanted = item.row.suggested === type ? item.row.category : type === 'income' ? 'inc-altro' : 'exp-altro';
-    item.categoryId = resolveCategory(state, wanted, type);
+    item.categoryId = categoryFor(state, item.row, wanted, type);
   }
 }
 

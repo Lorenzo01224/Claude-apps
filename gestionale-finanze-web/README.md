@@ -7,6 +7,14 @@ Applicazione web che funziona nel tuo browser: nessun server remoto, nessun acco
 - **Piattaforma**: si sceglie tra i conti inseriti (o "Altro…"). Registrare un investimento non cambia il saldo del conto.
 - **PAC mensile** (pulsante calendario, solo per gli strumenti con ISIN): importo, commissioni e prossima data. Alla scadenza l'app propone la rata, che va controllata e confermata. Nulla è registrato da solo.
 
+## Budget e analisi delle spese (1.5.0)
+
+- **Budget**: nuova pagina con un tetto mensile per categoria. Barra di avanzamento, quanto resta, avviso "a rischio" se al ritmo attuale lo supererai.
+- **Previsione di fine mese**: speso finora + spese ricorrenti non ancora addebitate + altre spese proiettate al ritmo del mese, bilanciato con la media dei mesi precedenti.
+- **Regole di categorizzazione** (Impostazioni): "se la descrizione contiene X, la categoria è Y". Valgono per le importazioni dalla banca e si possono applicare ai movimenti già registrati.
+- **Analisi**: tasso di risparmio (totale e mese per mese), "Dove spendi di più" per beneficiario, spese ricorrenti e abbonamenti riconosciuti dalla descrizione (con costo mensile e annuo), confronto di ogni categoria con la media dei 6 mesi precedenti.
+- Budget e regole stanno nelle impostazioni dell'archivio: nessuna migrazione, inclusi nel backup; i backup precedenti restano validi.
+
 ## Importare i movimenti dalla banca
 
 In **Movimenti → Importa da banca** scegli il file esportato, così com'è:
@@ -28,7 +36,7 @@ Ogni importazione si può annullare da **Impostazioni → Importazioni dalla ban
 
 ## Programma per Windows
 
-Fai doppio clic su `Finanze-Setup-1.4.3.exe`: installa l'app per il tuo utente (senza permessi di amministratore), crea il collegamento sul desktop e nel menu Start. Non serve Node.js. Il file non è firmato digitalmente: se Windows mostra "PC protetto", scegli **Ulteriori informazioni → Esegui comunque** solo se il file è quello che hai ricevuto o creato tu.
+Fai doppio clic su `Finanze-Setup-1.5.0.exe`: installa l'app per il tuo utente (senza permessi di amministratore), crea il collegamento sul desktop e nel menu Start. Non serve Node.js. Il file non è firmato digitalmente: se Windows mostra "PC protetto", scegli **Ulteriori informazioni → Esegui comunque** solo se il file è quello che hai ricevuto o creato tu.
 
 - I dati stanno in `%APPDATA%\Finanze`. La disinstallazione non li cancella.
 - Dati separati dalla versione nel browser: per spostarli usa esporta/importa backup.

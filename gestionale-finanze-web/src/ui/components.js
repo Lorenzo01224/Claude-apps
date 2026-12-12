@@ -16,8 +16,9 @@ export const pageHeader = (title, subtitle, ...actions) =>
     h('div', {}, h('h1', {}, title), subtitle && h('p', { class: 'muted' }, subtitle)),
     h('div', { class: 'actions' }, actions));
 
+/** Riquadro con titolo; se per il titolo esiste una spiegazione compare l'icona "?". */
 export const card = (title, ...content) =>
-  h('section', { class: 'card' }, title && h('h2', { class: 'card-title' }, title), content);
+  h('section', { class: 'card' }, title && h('h2', { class: 'card-title' }, title, HELP[title] && helpTip(HELP[title], `Cosa significa "${title}"?`)), content);
 
 /** Icona "?" con una spiegazione: si apre passando sopra, con il tasto Tab o toccando. */
 export function helpTip(text, label = 'Cosa significa?') {

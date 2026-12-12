@@ -169,6 +169,14 @@ export function parseBackup(jsonText) {
       holderName: typeof s.holderName === 'string' ? s.holderName.slice(0, 200) : '',
       ibanAccounts: Object.fromEntries(Object.entries(s.ibanAccounts && typeof s.ibanAccounts === 'object' ? s.ibanAccounts : {})
         .filter(([iban, id]) => /^[A-Z0-9]{15,34}$/.test(iban) && data.accounts.some((a) => a.id === id && !a.archived))),
+      // 1.5.0: budget e regole; nei backup precedenti mancano e restano vuoti
+      budgets: Object.fromEntries(Object.entries(s.budgets && typeof s.budgets === 'object' ? s.budgets : {})
+        .filter(([id, cents]) => Number.isSafeInteger(cents) && cents > 0 && cents <= MAX_CENTS
+          && data.categories.some((c) => c.id === id && c.type === 'expense'))),
+      rules: (Array.isArray(s.rules) ? s.rules : [])
+        .filter((r) => r && typeof r.id === 'string' && typeof r.text === 'string' && r.text.trim().length >= 2
+          && data.categories.some((c) => c.id === r.categoryId))
+        .map((r) => ({ id: r.id, text: r.text.trim().slice(0, 100), categoryId: r.categoryId })),
     };
     return {
       ok: true,

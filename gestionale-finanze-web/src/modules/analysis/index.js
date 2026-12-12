@@ -4,10 +4,14 @@ import { field, select, dateInput } from '../../ui/fields.js';
 import { barChart, lineChart } from '../../ui/charts.js';
 import { filterTransactions, totals, byCategory, monthlySeries, compareMonths, change } from '../../core/finance.js';
 import { formatMoney, formatSigned, formatPercent } from '../../core/money.js';
-import { todayISO, monthKey, addMonths, monthLabel, lastDayOfMonth, capitalize } from '../../core/dates.js';
+import { todayISO, monthKey, addMonths, monthLabel, lastDayOfMonth, capitalize, formatDate } from '../../core/dates.js';
+import { savingsRate, topMerchants, detectRecurring, categoryAverages, monthForecast } from '../../core/insights.js';
+import { dot } from '../../ui/components.js';
 
 const f = { period: 'all', month: '', year: '', from: '', to: '', accountId: '', categoryId: '' };
 const cmp = { a: '', b: '' };
+const avgState = { month: '' };
+const rate = (r) => (r === null ? 'n.d.' : formatPercent(r));
 
 function range() {
   if (f.period === 'month') return { from: `${f.month}-01`, to: lastDayOfMonth(f.month) };
@@ -29,6 +33,7 @@ function render(container, ctx) {
   if (!years.includes(f.year)) f.year = currentMonth.slice(0, 4);
   if (!months.includes(cmp.b)) cmp.b = currentMonth;
   if (!months.includes(cmp.a)) cmp.a = addMonths(currentMonth, -1);
+  if (!months.includes(avgState.month) || avgState.month > currentMonth) avgState.month = currentMonth;
   if (!state.accounts.some((a) => a.id === f.accountId)) f.accountId = '';
   if (!state.categories.some((c) => c.id === f.categoryId)) f.categoryId = '';
 
@@ -52,6 +57,8 @@ function render(container, ctx) {
 
   const results = h('div', { class: 'stack' });
   const comparison = h('div', {});
+  const recurringBox = h('div', { class: 'stack' });
+  const averageBox = h('div', {});
 
   const scoped = () => filterTransactions(flows, { accountId: f.accountId, categoryId: f.categoryId });
 
@@ -63,6 +70,8 @@ function render(container, ctx) {
       drawResults(filterTransactions(scoped(), r), r);
     }
     drawComparison();
+    drawRecurring();
+    drawAverages();
   }
 
   function drawResults(list, r) {
@@ -87,10 +96,13 @@ function render(container, ctx) {
       : empty('Serve più di un mese di dati per mostrare un andamento.'));
 
     replace(results,
-      h('div', { class: 'grid grid-3' },
+      h('div', { class: 'grid grid-4' },
         stat('Entrate', formatMoney(sums.income), { tone: 'positive', hint: `${sums.incomeCount} movimenti` }),
         stat('Uscite', formatMoney(sums.expense), { tone: 'negative', hint: `${sums.expenseCount} movimenti` }),
-        stat('Differenza', formatSigned(sums.net), { tone: toneOf(sums.net), hint: 'Entrate meno uscite' })),
+        stat('Differenza', formatSigned(sums.net), { tone: toneOf(sums.net), hint: 'Entrate meno uscite' }),
+        stat('Tasso di risparmio', rate(savingsRate(sums.income, sums.expense)), {
+          tone: toneOf(sums.net), hint: sums.income ? 'Quota delle entrate non spesa' : 'Nessuna entrata nel periodo',
+        })),
       h('div', { class: 'grid grid-2' },
         stat('Categoria con maggiore spesa', spend[0]?.label ?? 'n.d.', { hint: spend[0] ? `${formatMoney(spend[0].total)} · ${formatPercent(spend[0].share)} delle uscite` : 'Nessuna uscita' }),
         stat('Mese con maggiore spesa', worst ? capitalize(monthLabel(worst.month)) : 'n.d.', {
@@ -113,7 +125,98 @@ function render(container, ctx) {
               : h('td', { class: 'num muted', colspan: 3 }, 'nessun movimento'))))))),
       h('div', { class: 'grid grid-2' },
         trend('Andamento delle entrate', 'income', '--chart-income', 'Entrate'),
-        trend('Andamento delle uscite', 'expense', '--chart-expense', 'Uscite')));
+        trend('Andamento delle uscite', 'expense', '--chart-expense', 'Uscite')),
+      card('Tasso di risparmio mese per mese', series.filter((m) => m.income > 0).length >= 2
+        ? lineChart(labels, [{ label: 'Tasso di risparmio', values: series.map((m) => savingsRate(m.income, m.expense)), token: '--series-1' }], 'Tasso di risparmio mese per mese', { percent: true })
+        : empty('Servono almeno due mesi con entrate per mostrare un andamento.')),
+      merchantsCard(list));
+  }
+
+  function merchantsCard(list) {
+    const top = topMerchants(list, 10);
+    return card('Dove spendi di più', top.length
+      ? h('div', { class: 'table-wrap scroll' }, h('table', { class: 'table' },
+        h('thead', {}, h('tr', {}, h('th', {}, 'Beneficiario'), h('th', {}, 'Categoria'), h('th', { class: 'num' }, 'Pagamenti'),
+          h('th', { class: 'num' }, 'Media'), h('th', { class: 'num' }, 'Totale'), h('th', { class: 'num' }, 'Quota'))),
+        h('tbody', {}, top.map((m) => h('tr', {},
+          h('td', {}, m.label),
+          h('td', {}, h('span', { class: 'tag' }, dot(names.category(m.categoryId).color), names.category(m.categoryId).name)),
+          h('td', { class: 'num' }, String(m.count)),
+          h('td', { class: 'num' }, formatMoney(m.average)),
+          h('td', { class: 'num strong' }, formatMoney(m.total)),
+          h('td', { class: 'num muted' }, formatPercent(m.share)))))))
+      : empty('Nessuna uscita nel periodo.'));
+  }
+
+  function drawRecurring() {
+    const all = detectRecurring(scoped(), todayISO());
+    const active = all.filter((r) => r.active);
+    const stopped = all.filter((r) => !r.active);
+    const freq = { monthly: 'Mensile', annual: 'Annuale' };
+    const table = (rows, withNext) => h('div', { class: 'table-wrap scroll' }, h('table', { class: 'table' },
+      h('thead', {}, h('tr', {}, h('th', {}, 'Beneficiario'), h('th', {}, 'Categoria'), h('th', {}, 'Frequenza'),
+        h('th', { class: 'num' }, 'Importo tipico'), h('th', {}, 'Ultimo'), withNext && h('th', {}, 'Prossimo atteso'), h('th', { class: 'num' }, 'Costo annuo'))),
+      h('tbody', {}, rows.map((r) => h('tr', {},
+        h('td', {}, r.label, h('div', { class: 'cell-sub muted' }, `${r.count} pagamenti dal ${formatDate(r.first)}`)),
+        h('td', {}, h('span', { class: 'tag' }, dot(names.category(r.categoryId).color), names.category(r.categoryId).name)),
+        h('td', {}, freq[r.frequency]),
+        h('td', { class: 'num' }, `${r.variable ? 'circa ' : ''}${formatMoney(r.amountCents)}`),
+        h('td', {}, formatDate(r.last)),
+        withNext && h('td', {}, formatDate(r.next)),
+        h('td', { class: 'num strong' }, formatMoney(r.annualCents)))))));
+    replace(recurringBox,
+      h('div', { class: 'grid grid-3' },
+        stat('Spese ricorrenti attive', String(active.length), { hint: active.length ? `${active.filter((r) => r.frequency === 'monthly').length} mensili, ${active.filter((r) => r.frequency === 'annual').length} annuali` : 'Nessuna trovata' }),
+        stat('Costo mensile delle ricorrenti', formatMoney(active.reduce((a, r) => a + r.monthlyCents, 0)), { tone: 'negative' }),
+        stat('Costo annuo delle ricorrenti', formatMoney(active.reduce((a, r) => a + r.annualCents, 0)), { tone: 'negative' })),
+      card('Spese ricorrenti e abbonamenti',
+        h('p', { class: 'hint' }, 'Calcolate su tutto lo storico (rispettano i filtri Conto e Categoria, non il periodo).'),
+        active.length ? table(active, true) : empty('Nessuna spesa ricorrente riconosciuta. Servono almeno 3 pagamenti mensili (o 2 annuali) allo stesso beneficiario con importi simili.'),
+        stopped.length > 0 && h('details', { class: 'more' },
+          h('summary', {}, `Non più attive (${stopped.length}): il pagamento atteso non è arrivato`),
+          table(stopped, false))));
+  }
+
+  function drawAverages() {
+    const list = scoped();
+    const today = todayISO();
+    const avg = categoryAverages(list, avgState.month);
+    const fc = monthForecast(list, avgState.month, today, { averages: avg });
+    const live = avgState.month === currentMonth;
+    const ids = [...new Set([...avg.byCategory.keys(), ...(fc ? [...fc.byCategory.keys()] : [])])];
+    const rows = ids.map((id) => {
+      const value = fc?.byCategory.get(id)?.projected ?? 0;
+      const usual = avg.byCategory.get(id) ?? 0;
+      return { id, value, usual, d: change(value, usual) };
+    }).filter((r) => r.value || r.usual).sort((a, b) => b.d.diff - a.d.diff);
+    const tagOf = (r) => {
+      if (r.usual === 0) return h('span', { class: 'badge' }, 'Nuova');
+      if (r.d.pct >= 25 && r.d.diff >= 2000) return h('span', { class: 'badge over' }, 'Sopra la media');
+      if (r.d.pct <= -25 && -r.d.diff >= 2000) return h('span', { class: 'badge ok' }, 'Sotto la media');
+      return h('span', { class: 'badge' }, 'Nella media');
+    };
+    const totalNow = rows.reduce((a, r) => a + r.value, 0);
+    const totalAvg = rows.reduce((a, r) => a + r.usual, 0);
+    replace(averageBox,
+      h('div', { class: 'filters' }, field('Mese', select('avgMonth', monthOptions.filter((o) => o.value <= currentMonth), avgState.month, {
+        onChange: (e) => { avgState.month = e.target.value; drawAverages(); },
+      }))),
+      !avg.months
+        ? empty('Serve almeno un mese intero di dati prima del mese scelto per calcolare una media.')
+        : [h('p', { class: 'hint' }, `Media dei ${avg.months === 1 ? 'mese precedente' : `${avg.months} mesi precedenti`}.${live ? ' Mese in corso: per questo mese è usata la previsione di fine mese.' : ''}`),
+          h('div', { class: 'table-wrap scroll' }, h('table', { class: 'table' },
+            h('thead', {}, h('tr', {}, h('th', {}, 'Categoria'), h('th', { class: 'num' }, 'Media mensile'),
+              h('th', { class: 'num' }, live ? 'Previsione del mese' : 'Speso nel mese'), h('th', { class: 'num' }, 'Differenza'), h('th', {}, ''))),
+            h('tbody', {},
+              rows.map((r) => h('tr', {},
+                h('td', {}, h('span', { class: 'tag' }, dot(names.category(r.id).color), names.category(r.id).name)),
+                h('td', { class: 'num' }, formatMoney(r.usual)),
+                h('td', { class: 'num' }, formatMoney(r.value), live && fc.byCategory.get(r.id)?.spent !== r.value
+                  ? h('div', { class: 'cell-sub muted' }, `finora ${formatMoney(fc.byCategory.get(r.id)?.spent ?? 0)}`) : null),
+                h('td', { class: `num ${r.d.diff > 0 ? 'negative' : r.d.diff < 0 ? 'positive' : ''}` }, delta(r.d)),
+                h('td', {}, tagOf(r)))),
+              h('tr', { class: 'strong' }, h('td', {}, 'Totale uscite'), h('td', { class: 'num' }, formatMoney(totalAvg)),
+                h('td', { class: 'num' }, formatMoney(totalNow)), h('td', { class: 'num' }, delta(change(totalNow, totalAvg))), h('td', {})))))]);
   }
 
   function drawComparison() {
@@ -155,7 +258,11 @@ function render(container, ctx) {
     card('Confronto tra mesi',
       h('div', { class: 'filters' }, pickMonth('a', 'Mese A'), pickMonth('b', 'Mese B')),
       h('p', { class: 'hint' }, 'Il confronto rispetta i filtri Conto e Categoria, non il periodo.'),
-      comparison));
+      comparison),
+    recurringBox,
+    card('Spesa rispetto alla tua media',
+      h('p', { class: 'hint' }, 'Rispetta i filtri Conto e Categoria, non il periodo.'),
+      averageBox));
   drawPeriod();
   update();
 }

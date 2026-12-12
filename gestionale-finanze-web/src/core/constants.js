@@ -1,6 +1,6 @@
 export const APP_ID = 'finanze-personali';
 export const APP_NAME = 'Finanze';
-export const APP_VERSION = '1.4.3';
+export const APP_VERSION = '1.5.0';
 export const SCHEMA_VERSION = 3;
 
 export const TX_TYPES = {
@@ -49,6 +49,8 @@ export const DEFAULT_SETTINGS = {
   apiKey: '',
   holderName: '', // intestatario dei conti, per riconoscere i bonifici tra i propri conti
   ibanAccounts: {}, // IBAN -> conto, imparati durante le importazioni
+  budgets: {}, // categoria di uscita -> tetto mensile in centesimi (1.5.0)
+  rules: [], // regole di categorizzazione [{ id, text, categoryId }] (1.5.0)
 };
 
 /** Operazioni su titoli importate dalle banche (separate dai movimenti di denaro). */

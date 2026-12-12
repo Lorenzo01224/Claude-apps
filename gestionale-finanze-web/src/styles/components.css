@@ -169,3 +169,23 @@ textarea { resize: vertical; }
 .help-pop { display: none; position: absolute; left: -10px; top: calc(100% + 8px); z-index: 20; width: max-content; max-width: 260px; padding: 10px 12px; border-radius: 10px; background: var(--text); color: var(--surface); font-size: 12.5px; font-weight: 400; line-height: 1.45; box-shadow: 0 10px 30px rgb(0 0 0 / .25); }
 .help:hover .help-pop, .help:focus-within .help-pop, .help.open .help-pop { display: block; }
 .grid > .stat:last-child:not(:first-child) .help-pop { left: auto; right: -10px; }
+
+/* 1.5.0: budget e nuove analisi */
+.budget-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.budget-list li { display: grid; gap: 6px; }
+.budget-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.budget-head .actions { display: flex; align-items: center; gap: 6px; }
+.budget-track { height: 8px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+.budget-fill { height: 100%; border-radius: 5px; min-width: 3px; background: var(--positive); }
+.budget-fill.near, .budget-fill.risk { background: #e0a100; }
+.budget-fill.over { background: var(--negative); }
+.budget-sub { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--text-2); }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--text-2); }
+.badge.ok { color: var(--positive); }
+.badge.near, .badge.risk { background: var(--warning-bg); color: var(--warning-text); }
+.badge.over { background: var(--negative); color: #fff; }
+.rule-text { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--surface-2); padding: 2px 6px; border-radius: 6px; }
+details.more { margin-top: 12px; }
+details.more summary { cursor: pointer; color: var(--text-2); font-size: 13.5px; margin-bottom: 8px; }
+.card-title .help { margin-left: 6px; vertical-align: -2px; }
+.card-head .button-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0; }

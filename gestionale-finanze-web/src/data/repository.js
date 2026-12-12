@@ -7,6 +7,8 @@ import * as V from '../core/validation.js';
 import { buildSeries, validateLot, validatePlan, nextMonthly, validISIN, MAX_QUANTITY } from '../core/tracking.js';
 import { todayISO, isValidISO } from '../core/dates.js';
 import { STORES } from './db.js';
+import { normalizeRuleText, ruleChanges } from '../core/insights.js';
+import { MAX_CENTS } from '../core/money.js';
 
 export class ValidationError extends Error {
   constructor(errors) {
@@ -192,10 +194,66 @@ export function createRepository(adapter, { onExternalChange } = {}) {
       if (used.length && (!replacement || replacement.type !== category.type || replacement.id === id)) {
         throw new ValidationError({ replacement: 'Scegli dove spostare i movimenti.' });
       }
+      // budget e regole seguono i movimenti nella categoria sostitutiva (o spariscono)
+      const budgets = { ...state.settings.budgets };
+      if (budgets[id]) {
+        if (replacement && category.type === 'expense') budgets[replacement.id] = (budgets[replacement.id] ?? 0) + budgets[id];
+        delete budgets[id];
+      }
+      const rules = state.settings.rules
+        .map((r) => (r.categoryId === id ? (replacement ? { ...r, categoryId: replacement.id } : null) : r))
+        .filter(Boolean);
       await commit([
         ...used.map((t) => put('transactions', { ...t, categoryId: replacement.id, updatedAt: now() })),
         del('categories', id),
+        put('settings', { ...state.settings, budgets, rules, id: 'app' }),
       ]);
+    },
+
+    /* ---------- budget ---------- */
+    /** Tetto mensile di una categoria di uscita; 0 o vuoto toglie il budget. */
+    async setBudget(categoryId, cents) {
+      const category = find('categories', categoryId);
+      if (!category || category.type !== 'expense') throw new ValidationError({ amount: 'Categoria non valida.' });
+      if (!Number.isSafeInteger(cents) || cents < 0 || cents > MAX_CENTS) throw new ValidationError({ amount: 'Inserisci un importo valido.' });
+      const budgets = { ...state.settings.budgets };
+      if (cents > 0) budgets[categoryId] = cents;
+      else delete budgets[categoryId];
+      await commit([put('settings', { ...state.settings, budgets, id: 'app' })]);
+    },
+
+    /* ---------- regole di categorizzazione ---------- */
+    async saveRule(input) {
+      const ruleText = normalizeRuleText(input.text);
+      const errors = {};
+      if (ruleText.length < 2) errors.text = 'Scrivi almeno 2 caratteri.';
+      if (!find('categories', input.categoryId)) errors.categoryId = 'Scegli una categoria.';
+      const lower = ruleText.toLocaleLowerCase('it');
+      if (!errors.text && state.settings.rules.some((r) => r.id !== input.id && r.text.toLocaleLowerCase('it') === lower
+        && find('categories', r.categoryId)?.type === find('categories', input.categoryId)?.type)) {
+        errors.text = 'Esiste già una regola con questo testo.';
+      }
+      check(errors);
+      const rule = { id: input.id || newId(), text: ruleText, categoryId: input.categoryId };
+      const rules = input.id && state.settings.rules.some((r) => r.id === input.id)
+        ? state.settings.rules.map((r) => (r.id === input.id ? rule : r))
+        : [...state.settings.rules, rule];
+      await commit([put('settings', { ...state.settings, rules, id: 'app' })]);
+      return rule.id;
+    },
+
+    async deleteRule(id) {
+      await commit([put('settings', { ...state.settings, rules: state.settings.rules.filter((r) => r.id !== id), id: 'app' })]);
+    },
+
+    /** Applica le regole (tutte o solo quelle indicate) ai movimenti già registrati. */
+    async applyRules(ruleIds) {
+      const rules = ruleIds ? state.settings.rules.filter((r) => ruleIds.includes(r.id)) : state.settings.rules;
+      const changes = ruleChanges(state.transactions, rules, state.categories);
+      if (changes.length) {
+        await commit(changes.map(({ t, categoryId }) => put('transactions', { ...t, categoryId, updatedAt: now() })));
+      }
+      return changes.length;
     },
 
     /* ---------- investimenti ---------- */
@@ -394,6 +452,7 @@ export function createRepository(adapter, { onExternalChange } = {}) {
         put('settings', {
           ...DEFAULT_SETTINGS, lastBackupAt: state.settings.lastBackupAt, apiKey: state.settings.apiKey,
           holderName: state.settings.holderName, ibanAccounts: state.settings.ibanAccounts,
+          budgets: state.settings.budgets, rules: state.settings.rules,
         }),
       ]);
     },
