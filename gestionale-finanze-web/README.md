@@ -28,7 +28,7 @@ Ogni importazione si può annullare da **Impostazioni → Importazioni dalla ban
 
 ## Programma per Windows
 
-Fai doppio clic su `Finanze-Setup-1.4.2.exe`: installa l'app per il tuo utente (senza permessi di amministratore), crea il collegamento sul desktop e nel menu Start. Non serve Node.js. Il file non è firmato digitalmente: se Windows mostra "PC protetto", scegli **Ulteriori informazioni → Esegui comunque** solo se il file è quello che hai ricevuto o creato tu.
+Fai doppio clic su `Finanze-Setup-1.4.3.exe`: installa l'app per il tuo utente (senza permessi di amministratore), crea il collegamento sul desktop e nel menu Start. Non serve Node.js. Il file non è firmato digitalmente: se Windows mostra "PC protetto", scegli **Ulteriori informazioni → Esegui comunque** solo se il file è quello che hai ricevuto o creato tu.
 
 - I dati stanno in `%APPDATA%\Finanze`. La disinstallazione non li cancella.
 - Dati separati dalla versione nel browser: per spostarli usa esporta/importa backup.
@@ -80,7 +80,7 @@ Per spostare i dati: esporta di là, poi *Importa JSON* di qua. L'importazione c
 
 1. **Conti**: aggiungi ogni conto con il saldo attuale. Quando il saldo cambia usa *Aggiorna saldo*.
 2. **Movimenti**: *Nuova operazione* (oppure tasto **N**): entrata, uscita o trasferimento.
-3. **Dashboard**: patrimonio, riepilogo del mese, grafici, ultime operazioni.
+3. **Dashboard**: patrimonio, riepilogo del mese, grafici, ultime operazioni. Il punto interrogativo accanto a ogni riquadro spiega cosa mostra e come è calcolato.
 4. **Analisi**: filtri per periodo, conto e categoria; confronto tra due mesi.
 5. **Investimenti**: capitale investito e valore attuale, aggiornati a mano.
 6. **Impostazioni**: categorie, tema, backup, CSV, ripristino, eliminazione.
