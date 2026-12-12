@@ -2,7 +2,7 @@
  * Unico punto che modifica i dati. Valida, scrive in modo atomico,
  * ricarica lo stato in memoria e avvisa l'interfaccia.
  */
-import { DEFAULT_CATEGORIES, DEFAULT_SETTINGS, INVESTMENT_OPS, IMPORT_SOURCES } from '../core/constants.js';
+import { DEFAULT_CATEGORIES, DEFAULT_SETTINGS, INVESTMENT_OPS, IMPORT_SOURCES, AUTO_ACCOUNTS } from '../core/constants.js';
 import * as V from '../core/validation.js';
 import { buildSeries, validateLot, validatePlan, nextMonthly, validISIN, MAX_QUANTITY } from '../core/tracking.js';
 import { todayISO, isValidISO } from '../core/dates.js';
@@ -356,12 +356,30 @@ export function createRepository(adapter, { onExternalChange } = {}) {
       const account = find('accounts', accountId);
       if (!account || account.archived) throw new Error('Scegli un conto valido per l\'importazione.');
       if (!Object.hasOwn(IMPORT_SOURCES, source)) throw new Error('Banca non riconosciuta.');
-      const accounts = state.accounts.filter((a) => !a.archived);
+      const batchId = newId();
+      const stamp = now();
+      // conti automatici ("Altri conti a mio nome", "Contanti") richiesti dall'anteprima
+      const created = [];
+      const real = {};
+      const resolve = (id) => {
+        if (!Object.hasOwn(AUTO_ACCOUNTS, id)) return id;
+        if (!real[id]) {
+          const def = AUTO_ACCOUNTS[id];
+          const same = state.accounts.find((a) => !a.archived && a.name === def.name && a.type === def.type);
+          if (same) real[id] = same.id;
+          else {
+            const account = { id: newId(), ...def, color: '#64748b', icon: id === '@contanti' ? 'banknote' : 'landmark', archived: false, createdAt: stamp, updatedAt: stamp };
+            created.push(account);
+            real[id] = account.id;
+          }
+        }
+        return real[id];
+      };
+      transactions = transactions.map((t) => ({ ...t, accountId: resolve(t.accountId), toAccountId: t.toAccountId && resolve(t.toAccountId) }));
+      const accounts = [...state.accounts.filter((a) => !a.archived), ...created];
       const missing = DEFAULT_CATEGORIES.filter((d) => !state.categories.some((c) => c.id === d.id));
       const categories = [...state.categories, ...missing];
       const known = new Set([...state.transactions, ...state.investmentOps].map((x) => x.importId).filter(Boolean));
-      const batchId = newId();
-      const stamp = now();
 
       const txs = transactions.filter((t) => !known.has(t.importId)).map((input, index) => {
         const errors = V.validateTransaction(input, { accounts, categories });
@@ -390,14 +408,19 @@ export function createRepository(adapter, { onExternalChange } = {}) {
       });
       const replaced = state.transactions.filter((t) => replaceIds.includes(t.id) && !t.importBatch);
       const used = new Set(txs.map((t) => t.categoryId));
+      const usedAccounts = new Set(txs.flatMap((t) => [t.accountId, t.toAccountId]));
+      const newAccounts = created.filter((a) => usedAccounts.has(a.id));
       const ops = [
+        ...newAccounts.flatMap((a) => [put('accounts', a), put('snapshots', {
+          id: snapshotId(a.id, todayISO()), entityType: 'account', entityId: a.id, date: todayISO(), valueCents: 0, recordedAt: stamp,
+        })]),
         ...missing.filter((c) => used.has(c.id)).map((c) => put('categories', { ...c })),
         ...txs.map((t) => put('transactions', t)),
         ...trades.map((o) => put('investmentOps', o)),
         ...replaced.map((t) => del('transactions', t.id)),
         put('imports', {
           id: batchId, source, accountId, fileName: text(fileName).slice(0, 200), importedAt: stamp,
-          transactions: txs.length, operations: trades.length, replaced,
+          transactions: txs.length, operations: trades.length, replaced, createdAccounts: newAccounts.map((a) => a.id),
         }),
       ];
       const learned = Object.fromEntries(Object.entries(ibanAccounts).filter(([iban, id]) => /^[A-Z0-9]{15,34}$/.test(iban) && accounts.some((a) => a.id === id)));
@@ -406,7 +429,7 @@ export function createRepository(adapter, { onExternalChange } = {}) {
       const remaining = [...state.transactions.filter((t) => !replaced.includes(t)), ...txs];
       ops.push(...orphanOps(replaced, remaining));
       await commit(ops);
-      return { batchId, transactions: txs.length, operations: trades.length, replaced: replaced.length };
+      return { batchId, transactions: txs.length, operations: trades.length, replaced: replaced.length, createdAccounts: newAccounts.length };
     },
 
     /** Annulla un'importazione: toglie ciò che ha aggiunto e rimette i movimenti sostituiti. */
@@ -419,7 +442,16 @@ export function createRepository(adapter, { onExternalChange } = {}) {
         && (t.type === 'transfer' || state.categories.some((c) => c.id === t.categoryId)));
       const removed = state.transactions.filter((t) => t.importBatch === batchId);
       const remaining = [...state.transactions.filter((t) => t.importBatch !== batchId), ...restorable];
+      // i conti creati da questa importazione spariscono se nessun altro movimento li usa
+      // e il saldo non è stato cambiato a mano (resta solo lo 0 iniziale)
+      const otherBatches = state.imports.filter((b) => b.id !== batchId);
+      const dropAccounts = (batch.createdAccounts ?? []).filter((id) => find('accounts', id)
+        && !remaining.some((t) => t.accountId === id || t.toAccountId === id)
+        && !state.investmentOps.some((o) => o.accountId === id && o.importBatch !== batchId)
+        && !otherBatches.some((b) => b.accountId === id)
+        && state.snapshots.filter((s) => s.entityId === id).every((s) => s.valueCents === 0));
       await commit([
+        ...dropAccounts.flatMap((id) => [del('accounts', id), ...state.snapshots.filter((s) => s.entityId === id).map((s) => del('snapshots', s.id))]),
         ...removed.map((t) => del('transactions', t.id)),
         ...state.investmentOps.filter((o) => o.importBatch === batchId).map((o) => del('investmentOps', o.id)),
         ...restorable.map((t) => put('transactions', t)),

@@ -20,6 +20,7 @@ A ogni versione aggiorna `package.json`, `package-lock.json`, `src/core/constant
 
 ## Importazione (1.4.0)
 Codice in `src/importing/` (lettura .xlsx senza librerie, CSV, regole Fineco e Trade Republic, anteprima) e `src/modules/transactions/import.js`. Test solo con dati inventati in `tests/import.test.js`: i file reali dell'utente non vanno mai nel repository.
+Bonifici tra conti propri verso conti non inseriti: restano trasferimenti verso i conti automatici di `AUTO_ACCOUNTS` ("Altri conti a mio nome", "Contanti"), creati da `importStatement` con saldo 0 e tolti da `undoImport` se inutilizzati (1.5.1). Mai trasformarli in entrate/uscite.
 
 ## Budget e analisi (1.5.0)
 Logica pura in `src/core/insights.js` (beneficiari, ricorrenti, medie, previsione, budget, regole), pagina `src/modules/budget/`, regole in Impostazioni e in `src/importing/plan.js`. Budget e regole sono in `settings` (`budgets`, `rules`). Test in `tests/insights.test.js`.

@@ -5,7 +5,7 @@
  * operazione su titoli) e cerca i possibili doppioni tra i movimenti già presenti.
  * L'utente sceglie poi cosa tenere; i saldi dei conti non vengono mai toccati.
  */
-import { DEFAULT_CATEGORIES } from '../core/constants.js';
+import { DEFAULT_CATEGORIES, AUTO_ACCOUNTS } from '../core/constants.js';
 import { compact, abiOf, BANKS_BY_ABI } from './common.js';
 import { ruleCategory } from '../core/insights.js';
 
@@ -45,9 +45,17 @@ function categoryFor(state, row, defaultId, type) {
  * Conto dall'altra parte di un trasferimento: IBAN già visto, nome della banca nel testo,
  * oppure l'unico altro conto (solo se la banca non indica un IBAN: potrebbe essere un conto non inserito).
  */
+/** Conto automatico già esistente, oppure il segnaposto che lo farà creare all'importazione. */
+export function autoAccount(state, key, accountId) {
+  const def = AUTO_ACCOUNTS[key];
+  const others = state.accounts.filter((a) => !a.archived && a.id !== accountId);
+  const hit = key === '@contanti' ? others.find((a) => a.type === 'Contanti') : others.find((a) => sameName(a.name, def.name));
+  return hit?.id ?? key;
+}
+
 export function guessAccount(row, state, accountId) {
   const others = state.accounts.filter((a) => !a.archived && a.id !== accountId);
-  if (row.cashDesk) return others.find((a) => a.type === 'Contanti')?.id ?? '';
+  if (row.cashDesk) return autoAccount(state, '@contanti', accountId);
   const known = row.iban && state.settings.ibanAccounts?.[row.iban];
   if (known && others.some((a) => a.id === known)) return known;
   const text = compact(`${row.description} ${row.notes} ${BANKS_BY_ABI[abiOf(row.iban)] ?? ''}`);
@@ -103,7 +111,8 @@ export function buildPreview(statement, state, accountId) {
  * Completa da sola i trasferimenti senza l'altro conto, per non fare domande:
  *  1. un bonifico già presente dall'altra parte (doppione) indica il conto e il suo IBAN;
  *  2. le altre righe con lo stesso IBAN usano lo stesso conto;
- *  3. se il conto non è nel programma, la riga diventa un'entrata o un'uscita.
+ *  3. se il conto non è nel programma, resta un trasferimento verso "Altri conti a mio nome"
+ *     (creato se manca): sono soldi tuoi, non entrate o uscite.
  */
 function resolveTransfers(items, state, accountId) {
   const byIban = {};
@@ -117,8 +126,8 @@ function resolveTransfers(items, state, accountId) {
     if (item.status === 'imported' || item.type !== 'transfer' || item.otherAccountId) continue;
     item.otherAccountId = byIban[item.row.iban] ?? '';
     if (item.otherAccountId) continue;
-    setItemType(item, item.row.amountCents > 0 ? 'income' : 'expense', state, accountId);
-    item.outside = true; // l'utente può comunque scegliere "Trasferimento" e il conto
+    item.otherAccountId = item.autoAccountId = autoAccount(state, '@altri-conti', accountId);
+    item.outside = true; // l'utente può comunque scegliere un altro conto o "Entrata"/"Uscita"
   }
 }
 
@@ -157,7 +166,8 @@ export function buildImport(items, accountId) {
     }
     const transfer = item.type === 'transfer';
     const incoming = row.amountCents > 0;
-    if (transfer && row.iban) ibanAccounts[row.iban] = item.otherAccountId;
+    // il conto "Altri conti a mio nome" non si impara: l'IBAN resta libero per il conto vero
+    if (transfer && row.iban && item.otherAccountId !== item.autoAccountId) ibanAccounts[row.iban] = item.otherAccountId;
     transactions.push({
       importId: row.externalId, type: item.type, amountCents: Math.abs(row.amountCents),
       description: row.description, notes: row.notes, date: row.date,

@@ -104,7 +104,12 @@ function clean(list, kind) {
       if (!rules.importId(record.importId) || !rules.optId(record.importBatch ?? '')) fail(`Dati di importazione non validi (${where}).`);
       Object.assign(out, { importId: record.importId, importBatch: record.importBatch ?? '' });
     }
-    if (kind === 'imports') out.replaced = clean(record.replaced ?? [], 'transactions');
+    if (kind === 'imports') {
+      out.replaced = clean(record.replaced ?? [], 'transactions');
+      const created = record.createdAccounts ?? [];
+      if (!Array.isArray(created) || !created.every(rules.id)) fail(`Dati non validi (${where}).`);
+      out.createdAccounts = [...created];
+    }
     if (seen.has(out.id)) fail(`ID duplicato (${where}).`);
     seen.add(out.id);
     return out;

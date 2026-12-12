@@ -207,10 +207,9 @@ describe('importazione', () => {
     const s = await readStatement('movimenti.xlsx', await xlsx(finecoRows()));
     const items = buildPreview(s, repo.state, fineco);
     const transfer = items.find((i) => i.outside);
-    // IBAN mai visto: nessuna domanda, diventa un'uscita che l'utente può cambiare
-    expect([transfer.type, transfer.categoryId, incomplete(items).length]).toEqual(['expense', 'exp-altro', 0]);
-    setItemType(transfer, 'transfer', repo.state, fineco);
-    transfer.otherAccountId = tr;
+    // IBAN mai visto: nessuna domanda, resta un trasferimento verso "Altri conti a mio nome"
+    expect([transfer.type, transfer.otherAccountId, incomplete(items).length]).toEqual(['transfer', '@altri-conti', 0]);
+    transfer.otherAccountId = tr; // l'utente può scegliere il conto vero
     await repo.importStatement({ source: 'fineco', accountId: fineco, fileName: 'movimenti.xlsx', holderName: s.holder, ...buildImport(items, fineco) });
 
     expect(repo.state.snapshots).toEqual(snapshots);
@@ -275,20 +274,45 @@ describe('importazione', () => {
     expect(incomplete(items)).toHaveLength(0);
   });
 
-  it('un bonifico verso un conto non presente diventa entrata, senza bloccare', async () => {
+  it('un bonifico tra conti propri verso un conto non presente resta un trasferimento, non un\'entrata', async () => {
     const repo = createRepository(memoryAdapter());
     await repo.init();
     const only = await repo.saveAccount({ name: 'TR', bank: 'Trade Republic', type: 'Altro', color: '#257de0', icon: 'wallet' }, { valueCents: 0, date: '2026-01-01' });
     const s = await readStatement('export.csv', buffer(trText()), { holder: 'Mario Rossi' });
     const items = buildPreview(s, repo.state, only);
-    expect([items[0].type, items[0].categoryId, items[0].outside, incomplete(items).length]).toEqual(['income', 'inc-altro', true, 0]);
-    setItemType(items[0], 'transfer', repo.state, only); // scelta manuale senza conto: va completata
+    expect([items[0].type, items[0].otherAccountId, items[0].outside, incomplete(items).length]).toEqual(['transfer', '@altri-conti', true, 0]);
+    items[0].otherAccountId = ''; // scelta manuale lasciata vuota: va completata
     expect(incomplete(items)).toHaveLength(1);
     await expect(repo.importStatement({ source: 'trade-republic', accountId: only, ...buildImport(items, only) }))
-      .rejects.toThrow(/conto di destinazione|Scegli/);
+      .rejects.toThrow(/conto di destinazione|Scegli|conto/);
     expect(repo.state.transactions).toHaveLength(0);
-    await repo.importStatement({ source: 'trade-republic', accountId: only, ...buildImport(buildPreview(s, repo.state, only), only) });
-    expect(repo.state.transactions.some((t) => t.type === 'income' && t.amountCents === 30000)).toBe(true);
+    expect(repo.state.accounts).toHaveLength(1);
+
+    const result = await repo.importStatement({ source: 'trade-republic', accountId: only, ...buildImport(buildPreview(s, repo.state, only), only) });
+    expect(result.createdAccounts).toBe(1);
+    const other = repo.state.accounts.find((a) => a.name === 'Altri conti a mio nome');
+    const t = repo.state.transactions.find((x) => x.amountCents === 30000);
+    expect([t.type, t.accountId, t.toAccountId, t.categoryId]).toEqual(['transfer', other.id, only, '']);
+    expect(F.totals(repo.state.transactions).income).toBe(F.totals(repo.state.transactions.filter((x) => x !== t)).income);
+    expect(repo.state.snapshots.filter((x) => x.entityId === other.id).map((x) => x.valueCents)).toEqual([0]);
+    expect(repo.state.settings.ibanAccounts).toEqual({}); // l'IBAN non viene legato al conto automatico
+    expect(parseBackup(JSON.stringify(createBackup(repo.state))).data.imports[0].createdAccounts).toEqual([other.id]);
+
+    // annullando l'importazione sparisce anche il conto creato (saldo mai cambiato)
+    const [first] = repo.state.imports;
+    await repo.undoImport(first.id);
+    expect(repo.state.accounts.map((a) => a.name)).toEqual(['TR']);
+    expect(repo.state.snapshots.some((x) => x.entityId === other.id)).toBe(false);
+  });
+
+  it('i prelievi di contanti diventano trasferimenti verso un conto Contanti creato se manca', async () => {
+    const { repo, fineco } = await setup();
+    const rows = finecoRows();
+    rows.push([serial('2026-03-09'), serial('2026-03-09'), null, -5000, 'Prelievo Bancomat', 'Prelievo contanti ATM', 'Contabilizzato', null]);
+    const s = await readStatement('movimenti.xlsx', await xlsx(rows));
+    const items = buildPreview(s, repo.state, fineco);
+    const cash = items.find((i) => i.row.cashDesk);
+    expect([cash.type, cash.otherAccountId]).toEqual(['transfer', '@contanti']);
   });
 
   it('riassume le posizioni: il BTP scaduto risulta chiuso con il suo risultato', async () => {

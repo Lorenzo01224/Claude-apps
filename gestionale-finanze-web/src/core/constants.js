@@ -1,6 +1,6 @@
 export const APP_ID = 'finanze-personali';
 export const APP_NAME = 'Finanze';
-export const APP_VERSION = '1.5.0';
+export const APP_VERSION = '1.5.1';
 export const SCHEMA_VERSION = 3;
 
 export const TX_TYPES = {
@@ -60,3 +60,15 @@ export const INVESTMENT_OPS = {
 };
 export const ASSET_CLASSES = { stock: 'Azioni', etf: 'ETF', bond: 'Obbligazioni', other: 'Altro', '': '' };
 export const IMPORT_SOURCES = { fineco: 'Fineco', 'trade-republic': 'Trade Republic' };
+
+/**
+ * Conti creati dall'importazione quando un bonifico tra conti tuoi arriva da (o va verso)
+ * un conto che non hai inserito: così resta un trasferimento e non gonfia entrate e uscite.
+ * Saldo iniziale 0: lo puoi correggere a mano come per gli altri conti.
+ */
+export const AUTO_ACCOUNTS = {
+  '@altri-conti': { name: 'Altri conti a mio nome', bank: 'Varie', type: 'Altro',
+    description: 'Creato dall\'importazione: raccoglie i bonifici da e verso tuoi conti che non sono nel programma.' },
+  '@contanti': { name: 'Contanti', bank: 'Contanti', type: 'Contanti',
+    description: 'Creato dall\'importazione: prelievi e versamenti di contanti.' },
+};

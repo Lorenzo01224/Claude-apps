@@ -4,7 +4,7 @@ import { button, lookup } from '../../ui/components.js';
 import { field, textInput, select } from '../../ui/fields.js';
 import { formModal, openModal, confirmDialog } from '../../ui/modal.js';
 import { toast } from '../../ui/toast.js';
-import { TX_TYPES, INVESTMENT_OPS, IMPORT_SOURCES } from '../../core/constants.js';
+import { TX_TYPES, INVESTMENT_OPS, IMPORT_SOURCES, AUTO_ACCOUNTS } from '../../core/constants.js';
 import { formatSigned } from '../../core/money.js';
 import { formatDate } from '../../core/dates.js';
 import { compact } from '../../importing/common.js';
@@ -50,6 +50,9 @@ export function openImportDialog(ctx) {
         if (error instanceof ImportError) throw Object.assign(error, { errors: { file: error.message } });
         throw error;
       }
+      if (!statement.holder && !holder) {
+        throw Object.assign(new Error('Nome mancante'), { errors: { holder: 'Scrivi il tuo nome come appare in banca: serve a riconoscere i soldi che sposti tra i tuoi conti, che non sono entrate né uscite.' } });
+      }
       if (!statement.rows.length) throw Object.assign(new Error('Nessun movimento'), { errors: { file: 'Il file non contiene movimenti da importare.' } });
       // il modulo si chiude e si apre l'anteprima
       setTimeout(() => openPreview(ctx, { statement, accountId: form.elements.accountId.value, fileName: chosen.name, holder: statement.holder || holder }));
@@ -75,7 +78,13 @@ function openPreview(ctx, { statement, accountId, fileName, holder }) {
   const { state } = ctx;
   const items = buildPreview(statement, state, accountId);
   const names = lookup(state);
-  const others = state.accounts.filter((a) => !a.archived && a.id !== accountId);
+  const others = [
+    ...state.accounts.filter((a) => !a.archived && a.id !== accountId).map((a) => ({ value: a.id, label: a.name })),
+    // conti che l'importazione può creare, se non esistono già
+    ...Object.entries(AUTO_ACCOUNTS).filter(([key]) => items.some((i) => i.otherAccountId === key) || !state.accounts.some((a) => !a.archived && a.name === AUTO_ACCOUNTS[key].name))
+      .map(([key, def]) => ({ value: key, label: `${def.name} (nuovo)` })),
+  ];
+  const nameOf = (id) => AUTO_ACCOUNTS[id]?.name ?? names.accountName(id);
   let filter = 'all';
 
   const count = (test) => items.filter(test).length;
@@ -100,7 +109,7 @@ function openPreview(ctx, { statement, accountId, fileName, holder }) {
       'aria-label': 'Tipo', onChange: (e) => { setItemType(item, e.target.value, state, accountId); redraw(item); updateCounter(); },
     });
     const detail = item.type === 'transfer'
-      ? select('other', [{ value: '', label: row.amountCents > 0 ? 'Dal conto…' : 'Al conto…' }, ...others.map((a) => ({ value: a.id, label: a.name }))], item.otherAccountId, {
+      ? select('other', [{ value: '', label: row.amountCents > 0 ? 'Dal conto…' : 'Al conto…' }, ...others], item.otherAccountId, {
         'aria-label': row.amountCents > 0 ? 'Conto di provenienza' : 'Conto di destinazione',
         class: item.otherAccountId ? '' : 'bad',
         onChange: (e) => {
@@ -130,7 +139,7 @@ function openPreview(ctx, { statement, accountId, fileName, holder }) {
       h('td', {},
         h('span', { class: 'cell-main' }, row.description),
         row.notes && h('span', { class: 'cell-sub clamp', title: row.notes }, row.notes),
-        item.outside && h('span', { class: 'cell-sub warning-text' }, `Bonifico verso un tuo conto che non è nel programma: registrato come ${row.amountCents > 0 ? 'entrata' : 'uscita'}.`),
+        item.outside && item.type === 'transfer' && item.otherAccountId === item.autoAccountId && h('span', { class: 'cell-sub' }, `Bonifico tra conti tuoi: registrato come trasferimento ${row.amountCents > 0 ? 'da' : 'verso'} «${nameOf(item.otherAccountId)}», non conta come entrata né uscita.`),
         m && h('span', { class: 'cell-sub warning-text' },
           `Ce l'hai già: «${m.description}» del ${formatDate(m.date)} (${TX_TYPES[m.type].label.toLowerCase()}${m.type === 'transfer' ? ` ${names.accountName(m.accountId)} → ${names.accountName(m.toAccountId)}` : ''})`)),
       h('td', { class: `num nowrap ${row.amountCents > 0 ? 'positive' : 'negative'}` }, formatSigned(row.amountCents)),
@@ -162,11 +171,13 @@ function openPreview(ctx, { statement, accountId, fileName, holder }) {
 
   const imported = count((i) => i.status === 'imported');
   const duplicates = count((i) => i.status === 'duplicate');
-  const outside = count((i) => i.outside);
+  const outside = items.filter((i) => i.outside && i.type === 'transfer' && i.otherAccountId === i.autoAccountId && i.status !== 'imported');
+  const cash = items.filter((i) => i.row.cashDesk && i.type === 'transfer' && i.status !== 'imported' && Object.hasOwn(AUTO_ACCOUNTS, i.otherAccountId));
   const points = [
     duplicates && `${duplicates} movimenti li hai già (inseriti a mano o da un altro file): non vengono aggiunti di nuovo.`,
     imported && `${imported} righe erano già state importate in precedenza: saltate.`,
-    outside && `${outside} bonifici vanno o arrivano da tuoi conti che non sono nel programma: registrati come entrate o uscite.`,
+    outside.length && `${outside.length} bonifici tra te e tuoi conti che non sono nel programma: registrati come trasferimenti ${Object.hasOwn(AUTO_ACCOUNTS, outside[0].otherAccountId) ? 'su un nuovo conto' : 'sul conto'} «${nameOf(outside[0].otherAccountId)}», così non contano come entrate né uscite.`,
+    cash.length && `${cash.length} prelievi o versamenti di contanti: registrati come trasferimenti sul nuovo conto «Contanti».`,
     statement.skipped && `${statement.skipped} righe non ancora contabilizzate dalla banca: ignorate.`,
     statement.netted && `${statement.netted} canoni mensili azzerati dallo sconto della banca: non importati, perché non hai pagato nulla.`,
     'I saldi dei conti non cambiano.',
