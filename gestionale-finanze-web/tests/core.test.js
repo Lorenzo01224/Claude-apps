@@ -83,14 +83,48 @@ async function setup() {
 }
 
 describe('regole sui dati', () => {
-  it('i movimenti non modificano i saldi e il patrimonio distingue gli investimenti', async () => {
+  it('i movimenti successivi al saldo dichiarato lo aggiornano; il patrimonio distingue gli investimenti', async () => {
     const { repo, a, b } = await setup();
-    await repo.saveTransaction(tx({ id: undefined, accountId: a }));
+    await repo.saveTransaction(tx({ id: undefined, accountId: a })); // uscita di 1 €
+    await repo.saveTransaction(tx({ id: undefined, type: 'income', categoryId: 'inc-stipendio', amountCents: 5000, accountId: a }));
     await repo.saveTransaction(tx({ id: undefined, type: 'transfer', accountId: a, toAccountId: b, categoryId: '' }));
     await repo.saveInvestment({ name: 'ETF', type: 'ETF', platform: 'TR' }, { capitalCents: 20000, valueCents: 22000, date: '2026-11-15' });
-    expect(F.wealth(repo.state)).toEqual({ liquidity: 105000, invested: 22000, total: 127000 });
+    const balances = F.accountsWithBalance(repo.state);
+    expect(balances.find((x) => x.id === a)).toMatchObject({ declaredCents: 100000, movementsCents: 4800, balanceCents: 104800 });
+    expect(balances.find((x) => x.id === b).balanceCents).toBe(5100);
+    expect(F.wealth(repo.state)).toEqual({ liquidity: 109900, invested: 22000, total: 131900 });
     expect(F.investmentSummary(repo.state)).toMatchObject({ gainCents: 2000, gainPct: 10 });
-    expect(F.wealthHistory(repo.state).map((p) => p.total)).toEqual([105000, 127000]);
+    expect(F.wealthHistory(repo.state).map((p) => [p.date, p.total])).toEqual([
+      ['2026-11-01', 105000], ['2026-11-10', 109900], ['2026-11-15', 131900]]);
+  });
+  it('i movimenti precedenti al saldo dichiarato o con data futura non lo cambiano', async () => {
+    const { repo, a } = await setup();
+    await repo.saveTransaction(tx({ id: undefined, accountId: a, date: '2026-10-31' }));
+    await repo.saveTransaction(tx({ id: undefined, accountId: a, date: '2099-01-01' }));
+    expect(F.wealth(repo.state).liquidity).toBe(105000);
+  });
+  it('un nuovo saldo assorbe i movimenti già registrati, anche nello stesso giorno', async () => {
+    const { repo, a } = await setup();
+    await repo.saveTransaction(tx({ id: undefined, accountId: a, date: '2026-11-20' }));
+    await repo.setBalance(a, { valueCents: 90000, date: '2026-11-20' });
+    expect(F.wealth(repo.state).liquidity).toBe(95000);
+    await new Promise((r) => setTimeout(r, 5)); // registrato dopo la rilevazione
+    await repo.saveTransaction(tx({ id: undefined, accountId: a, date: '2026-11-20' }));
+    expect(F.wealth(repo.state).liquidity).toBe(94900);
+    expect(F.wealthHistory(repo.state).at(-1).total).toBe(94900);
+  });
+  it('le operazioni su titoli importate muovono il saldo del conto, non gli investimenti', () => {
+    const state = {
+      accounts: [{ id: 'a', archived: false }], investments: [], transactions: [],
+      snapshots: [{ id: 'a@2026-11-01', entityId: 'a', date: '2026-11-01', valueCents: 100000, recordedAt: '' }],
+      investmentOps: [
+        { id: 'o1', kind: 'buy', accountId: 'a', date: '2026-11-05', amountCents: -9900, feeCents: -100, taxCents: 0, createdAt: 'x' },
+        { id: 'o2', kind: 'coupon', accountId: 'a', date: '2026-11-06', amountCents: 300, feeCents: 0, taxCents: -38, createdAt: 'x' },
+        { id: 'o3', kind: 'buy', accountId: 'a', date: '2026-10-01', amountCents: -5000, feeCents: 0, taxCents: 0, createdAt: 'x' },
+      ],
+    };
+    expect(F.wealth(state)).toEqual({ liquidity: 90262, invested: 0, total: 90262 });
+    expect(F.wealthHistory(state).map((p) => p.total)).toEqual([100000, 90000, 90262]);
   });
   it('un saldo retrodatato non sostituisce quello più recente', async () => {
     const { repo, a } = await setup();

@@ -36,7 +36,7 @@ Ogni importazione si può annullare da **Impostazioni → Importazioni dalla ban
 
 ## Programma per Windows
 
-Fai doppio clic su `Finanze-Setup-1.5.1.exe`: installa l'app per il tuo utente (senza permessi di amministratore), crea il collegamento sul desktop e nel menu Start. Non serve Node.js. Il file non è firmato digitalmente: se Windows mostra "PC protetto", scegli **Ulteriori informazioni → Esegui comunque** solo se il file è quello che hai ricevuto o creato tu.
+Fai doppio clic su `Finanze-Setup-1.5.2.exe`: installa l'app per il tuo utente (senza permessi di amministratore), crea il collegamento sul desktop e nel menu Start. Non serve Node.js. Il file non è firmato digitalmente: se Windows mostra "PC protetto", scegli **Ulteriori informazioni → Esegui comunque** solo se il file è quello che hai ricevuto o creato tu.
 
 - I dati stanno in `%APPDATA%\Finanze`. La disinstallazione non li cancella.
 - Dati separati dalla versione nel browser: per spostarli usa esporta/importa backup.
@@ -97,7 +97,7 @@ Gli importi si scrivono come `1.234,56`; è accettato anche `1234.56`. Le date s
 
 ### Regole di calcolo
 
-- Il **saldo** di un conto è l'ultimo che hai dichiarato (quello con la data più recente). I movimenti **non** lo modificano.
+- Il **saldo** di un conto parte dall'ultimo che hai dichiarato (quello con la data più recente) e si aggiorna con entrate, uscite, trasferimenti e operazioni su titoli importate dalla banca (acquisti, vendite, cedole) registrati **dopo** quella rilevazione (dalla 1.5.2) (non con quelli datati nel futuro). Con "Aggiorna saldo" lo riallinei all'estratto conto: i movimenti precedenti restano compresi nel nuovo saldo.
 - I **trasferimenti** non sono né entrate né uscite.
 - **Patrimonio** = saldi dei conti + valore attuale degli investimenti.
 - Registrare un investimento non crea una spesa. Se il conto di un broker comprende anche i titoli, inserisci come saldo solo la liquidità, per non contarli due volte.

@@ -37,7 +37,7 @@ export function openImportDialog(ctx) {
       field('Conto su cui importare', account, { name: 'accountId' }),
       field('Il tuo nome (intestatario)', textInput('holder', ctx.state.settings.holderName, { placeholder: 'es. Mario Rossi' }), {
         name: 'holder', hint: 'Serve a riconoscere i bonifici tra i tuoi conti. Nel file Fineco è già scritto.' }),
-      h('p', { class: 'hint wide' }, 'Prima di salvare vedrai un\'anteprima. I saldi dei conti non vengono modificati.'),
+      h('p', { class: 'hint wide' }, 'Prima di salvare vedrai un\'anteprima. I saldi dei conti cambiano solo per i movimenti datati dopo l\'ultimo saldo inserito.'),
     ],
     async onSubmit(form) {
       const chosen = file.files[0];
@@ -180,7 +180,7 @@ function openPreview(ctx, { statement, accountId, fileName, holder }) {
     cash.length && `${cash.length} prelievi o versamenti di contanti: registrati come trasferimenti sul nuovo conto «Contanti».`,
     statement.skipped && `${statement.skipped} righe non ancora contabilizzate dalla banca: ignorate.`,
     statement.netted && `${statement.netted} canoni mensili azzerati dallo sconto della banca: non importati, perché non hai pagato nulla.`,
-    'I saldi dei conti non cambiano.',
+    'I saldi dei conti cambiano solo per i movimenti datati dopo l\'ultimo saldo inserito.',
   ].filter(Boolean);
 
   const bulk = (action) => {

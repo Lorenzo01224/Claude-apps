@@ -349,7 +349,7 @@ export function createRepository(adapter, { onExternalChange } = {}) {
 
     /**
      * Salva in un'unica transazione le scelte fatte nell'anteprima.
-     * Non modifica i saldi. I movimenti sostituiti restano nello storico
+     * Non scrive rilevazioni di saldo. I movimenti sostituiti restano nello storico
      * dell'importazione, così l'annullamento li rimette al loro posto.
      */
     async importStatement({ source, accountId, fileName = '', holderName, transactions = [], operations = [], replaceIds = [], ibanAccounts = {} }) {
