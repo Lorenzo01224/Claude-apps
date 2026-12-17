@@ -12,7 +12,7 @@ export const HELP = {
   'Variazione uscite': 'Di quanto sono cambiate le uscite rispetto al mese precedente, in percentuale. "n.d." quando il mese precedente non ha uscite.',
   'Categoria con maggiore spesa': 'La categoria in cui hai speso di più nel periodo scelto e la sua quota sul totale delle uscite.',
   'Mese con maggiore spesa': 'Il mese del periodo scelto con le uscite più alte.',
-  'Saldo attuale': 'L\'ultimo saldo che hai scritto per questo conto, più le entrate, le uscite e i trasferimenti registrati dopo quella data (non quelli con data futura). Con "Aggiorna saldo" lo riallinei all\'estratto conto.',
+  'Saldo attuale': 'L\'ultimo saldo che hai scritto per questo conto, più le entrate, le uscite, i trasferimenti e le operazioni su titoli importate registrati dopo quella data (non quelli con data futura). Con "Aggiorna saldo" lo riallinei all\'estratto conto.',
   'Capitale investito': 'Quanto hai messo negli investimenti: prezzo pagato più commissioni, oppure il capitale che hai inserito a mano.',
   'Valore attuale': 'Quanto valgono oggi gli investimenti: all\'ultimo prezzo di chiusura disponibile oppure all\'ultimo valore inserito a mano.',
   'Guadagno / perdita': 'Valore attuale meno capitale investito. Cedole e dividendi incassati non sono compresi.',

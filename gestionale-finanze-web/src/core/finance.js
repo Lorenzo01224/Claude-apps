@@ -3,7 +3,8 @@
  *
  * Regole:
  *  - il saldo di un conto parte dall'ultimo valore DICHIARATO dall'utente e si aggiorna con
- *    entrate, uscite e trasferimenti registrati DOPO quella rilevazione (fino a oggi);
+ *    entrate, uscite, trasferimenti e operazioni su titoli importate registrati DOPO quella
+ *    rilevazione (fino a oggi);
  *  - i trasferimenti non sono né entrate né uscite;
  *  - gli investimenti pesano sul patrimonio al valore attuale, separati dalla liquidità.
  */
@@ -19,8 +20,12 @@ export function latestSnapshot(snapshots, entityId, upTo = '9999-99-99') {
   return best;
 }
 
-/** Effetto di un movimento sul saldo di un conto, in centesimi. */
+/**
+ * Effetto di un movimento sul saldo di un conto, in centesimi. Vale anche per le
+ * operazioni su titoli importate (acquisti, vendite, cedole...): hanno un netto con segno.
+ */
 export function movementOn(t, accountId) {
+  if (t.kind) return t.accountId === accountId ? t.amountCents + t.feeCents + t.taxCents : 0;
   let delta = 0;
   if (t.accountId === accountId) delta += t.type === 'income' ? t.amountCents : -t.amountCents;
   if (t.type === 'transfer' && t.toAccountId === accountId) delta += t.amountCents;
@@ -35,6 +40,9 @@ export function isAfterSnapshot(t, snap) {
   return t.date > snap.date || (t.date === snap.date && (t.createdAt ?? '') > (snap.recordedAt ?? ''));
 }
 
+/** Movimenti che spostano soldi sui conti: entrate, uscite, trasferimenti e operazioni su titoli importate. */
+const cashMovements = (state) => [...state.transactions, ...(state.investmentOps ?? [])];
+
 /**
  * Conti attivi con saldo attuale = ultimo saldo dichiarato + movimenti successivi
  * (esclusi quelli con data futura). declaredCents/balanceDate restano quelli inseriti.
@@ -47,7 +55,7 @@ export function accountsWithBalance(state, upTo = todayISO()) {
       let movementsCents = 0;
       let movementsCount = 0;
       if (snap) {
-        for (const t of state.transactions) {
+        for (const t of cashMovements(state)) {
           if (t.date > upTo || !isAfterSnapshot(t, snap)) continue;
           const delta = movementOn(t, a.id);
           if (delta || t.accountId === a.id || t.toAccountId === a.id) { movementsCents += delta; movementsCount++; }
@@ -104,8 +112,8 @@ export function wealthHistory(state, upTo = todayISO()) {
     ...state.snapshots
       .filter((s) => liquid.has(s.entityId) || invest.has(s.entityId))
       .map((s) => ({ date: s.date, at: s.recordedAt ?? '', snap: s })),
-    ...state.transactions
-      .filter((t) => t.date <= upTo && t.type && (liquid.has(t.accountId) || liquid.has(t.toAccountId)))
+    ...cashMovements(state)
+      .filter((t) => t.date <= upTo && (liquid.has(t.accountId) || liquid.has(t.toAccountId)))
       .map((t) => ({ date: t.date, at: t.createdAt ?? '', tx: t })),
   ].sort((a, b) => a.date.localeCompare(b.date) || (a.at > b.at) - (a.at < b.at) || !!a.snap - !!b.snap);
   const current = new Map();

@@ -97,7 +97,7 @@ Gli importi si scrivono come `1.234,56`; è accettato anche `1234.56`. Le date s
 
 ### Regole di calcolo
 
-- Il **saldo** di un conto parte dall'ultimo che hai dichiarato (quello con la data più recente) e si aggiorna con entrate, uscite e trasferimenti registrati **dopo** quella rilevazione (dalla 1.5.2) (non con quelli datati nel futuro). Con "Aggiorna saldo" lo riallinei all'estratto conto: i movimenti precedenti restano compresi nel nuovo saldo.
+- Il **saldo** di un conto parte dall'ultimo che hai dichiarato (quello con la data più recente) e si aggiorna con entrate, uscite, trasferimenti e operazioni su titoli importate dalla banca (acquisti, vendite, cedole) registrati **dopo** quella rilevazione (dalla 1.5.2) (non con quelli datati nel futuro). Con "Aggiorna saldo" lo riallinei all'estratto conto: i movimenti precedenti restano compresi nel nuovo saldo.
 - I **trasferimenti** non sono né entrate né uscite.
 - **Patrimonio** = saldi dei conti + valore attuale degli investimenti.
 - Registrare un investimento non crea una spesa. Se il conto di un broker comprende anche i titoli, inserisci come saldo solo la liquidità, per non contarli due volte.

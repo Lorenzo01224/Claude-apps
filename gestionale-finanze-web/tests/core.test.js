@@ -113,6 +113,19 @@ describe('regole sui dati', () => {
     expect(F.wealth(repo.state).liquidity).toBe(94900);
     expect(F.wealthHistory(repo.state).at(-1).total).toBe(94900);
   });
+  it('le operazioni su titoli importate muovono il saldo del conto, non gli investimenti', () => {
+    const state = {
+      accounts: [{ id: 'a', archived: false }], investments: [], transactions: [],
+      snapshots: [{ id: 'a@2026-11-01', entityId: 'a', date: '2026-11-01', valueCents: 100000, recordedAt: '' }],
+      investmentOps: [
+        { id: 'o1', kind: 'buy', accountId: 'a', date: '2026-11-05', amountCents: -9900, feeCents: -100, taxCents: 0, createdAt: 'x' },
+        { id: 'o2', kind: 'coupon', accountId: 'a', date: '2026-11-06', amountCents: 300, feeCents: 0, taxCents: -38, createdAt: 'x' },
+        { id: 'o3', kind: 'buy', accountId: 'a', date: '2026-10-01', amountCents: -5000, feeCents: 0, taxCents: 0, createdAt: 'x' },
+      ],
+    };
+    expect(F.wealth(state)).toEqual({ liquidity: 90262, invested: 0, total: 90262 });
+    expect(F.wealthHistory(state).map((p) => p.total)).toEqual([100000, 90000, 90262]);
+  });
   it('un saldo retrodatato non sostituisce quello più recente', async () => {
     const { repo, a } = await setup();
     await repo.setBalance(a, { valueCents: 1, date: '2026-01-01' });
