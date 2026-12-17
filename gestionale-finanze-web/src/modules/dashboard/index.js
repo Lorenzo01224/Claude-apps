@@ -89,7 +89,7 @@ function render(container, ctx) {
       button('Aggiungi un conto', { variant: 'primary', iconName: 'plus', onClick: () => ctx.navigate('conti') })),
     h('div', { class: 'grid grid-3' },
       stat('Patrimonio complessivo', formatMoney(w.total), { hero: true, hint: 'Liquidità + valore attuale degli investimenti' }),
-      stat('Liquidità nei conti', formatMoney(w.liquidity), { hint: 'Somma dei saldi dichiarati' }),
+      stat('Liquidità nei conti', formatMoney(w.liquidity), { hint: 'Saldi inseriti + movimenti registrati dopo' }),
       stat('Investimenti', formatMoney(w.invested), { hint: 'Valore attuale inserito a mano' })),
     h('div', { class: 'section-head' }, h('h2', {}, 'Riepilogo mensile'), switcher),
     shown === current && h('p', { class: 'hint' }, 'Mese in corso: il confronto è con un mese intero.'),
@@ -117,7 +117,7 @@ function render(container, ctx) {
             { label: 'Liquidità', values: history.map((p) => p.liquidity), token: '--series-2' },
             { label: 'Investimenti', values: history.map((p) => p.invested), token: '--series-3' },
           ], 'Patrimonio nel tempo'),
-          h('p', { class: 'hint' }, 'Basato sui saldi e valori che hai dichiarato. Una voce conta dalla data della sua prima rilevazione.')]
+          h('p', { class: 'hint' }, 'Basato sui saldi e valori che hai inserito e sui movimenti registrati dopo. Una voce conta dalla data della sua prima rilevazione.')]
           : empty('Servono rilevazioni in almeno due date diverse: aggiorna i saldi nel tempo e il grafico comparirà.'))),
     h('section', { class: 'card' },
       h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Ultime operazioni'),

@@ -5,7 +5,7 @@ import { formModal, confirmDialog } from '../../ui/modal.js';
 import { toast } from '../../ui/toast.js';
 import { ACCOUNT_TYPES, ACCOUNT_ICONS, COLORS } from '../../core/constants.js';
 import { accountsWithBalance, filterTransactions, sortByDateDesc, wealth } from '../../core/finance.js';
-import { formatMoney } from '../../core/money.js';
+import { formatMoney, formatSigned } from '../../core/money.js';
 import { todayISO, formatDate } from '../../core/dates.js';
 import { openTransactionForm } from '../transactions/form.js';
 import { deleteTransaction } from '../transactions/index.js';
@@ -42,13 +42,21 @@ function accountForm(ctx, account) {
   });
 }
 
+/** Da dove viene il saldo attuale: rilevazione inserita ed eventuali movimenti successivi. */
+function movementsHint(a) {
+  const base = `Saldo inserito il ${formatDate(a.balanceDate)}`;
+  if (!a.movementsCount) return base;
+  const n = a.movementsCount === 1 ? '1 movimento' : `${a.movementsCount} movimenti`;
+  return `${base}: ${formatMoney(a.declaredCents)}, ${formatSigned(a.movementsCents)} da ${n} successivi`;
+}
+
 function balanceForm(ctx, account) {
   formModal({
     title: `Aggiorna saldo · ${account.name}`,
     submitLabel: 'Aggiorna saldo',
     fields: [
       ...balanceFields(account.balanceCents),
-      h('p', { class: 'hint wide' }, `Ultimo saldo: ${formatMoney(account.balanceCents)} al ${formatDate(account.balanceDate)}. Il saldo mostrato è sempre quello con la data più recente.`),
+      h('p', { class: 'hint wide' }, `Saldo inserito: ${formatMoney(account.declaredCents)} al ${formatDate(account.balanceDate)}. Il nuovo saldo sostituisce quello precedente: da quella data contano solo i movimenti registrati dopo.`),
     ],
     async onSubmit(form) {
       const balance = readBalance(form);
@@ -86,7 +94,7 @@ function detail(container, ctx, account) {
       button('Elimina', { iconName: 'trash', onClick: () => removeAccount(ctx, account) })),
     account.description && h('p', { class: 'muted' }, account.description),
     h('div', { class: 'grid grid-2' },
-      stat('Saldo dichiarato', formatMoney(account.balanceCents), { hero: true, hint: `Ultimo aggiornamento: ${formatDate(account.balanceDate)}` }),
+      stat('Saldo attuale', formatMoney(account.balanceCents), { hero: true, hint: movementsHint(account) }),
       card('Storico dei saldi', h('div', { class: 'table-wrap scroll' }, h('table', { class: 'table' },
         h('tbody', {}, history.map((s) => h('tr', {},
           h('td', { class: 'muted' }, formatDate(s.date)),
@@ -114,14 +122,14 @@ function render(container, ctx) {
 
   const add = () => button('Aggiungi conto', { variant: 'primary', iconName: 'plus', onClick: () => accountForm(ctx) });
   mount(container, 
-    pageHeader('Conti', 'I saldi sono quelli che inserisci tu: i movimenti non li modificano', add()),
+    pageHeader('Conti', 'Saldo attuale = ultimo saldo inserito + movimenti registrati dopo', add()),
     accounts.length ? h('div', {},
       stat('Liquidità totale', formatMoney(wealth(ctx.state).liquidity), { hero: true, hint: `${accounts.length} ${accounts.length === 1 ? 'conto' : 'conti'}` }),
       h('div', { class: 'grid grid-cards' }, accounts.map((a) => h('article', { class: 'card account', style: `--c:${a.color}` },
         h('div', { class: 'account-head' }, avatar(a),
           h('div', {}, h('h2', {}, a.name), h('span', { class: 'muted' }, `${a.bank} · ${a.type}`))),
         h('strong', { class: `account-balance ${a.balanceCents < 0 ? 'negative' : ''}` }, formatMoney(a.balanceCents)),
-        h('span', { class: 'hint' }, `Aggiornato il ${formatDate(a.balanceDate)}`),
+        h('span', { class: 'hint' }, movementsHint(a)),
         a.description && h('p', { class: 'muted clamp' }, a.description),
         h('div', { class: 'account-actions' },
           button('Aggiorna saldo', { iconName: 'refresh', small: true, onClick: () => balanceForm(ctx, a) }),

@@ -59,7 +59,7 @@ export function openTransactionForm(ctx, { transaction, defaults = {} } = {}) {
       field('Descrizione', textInput('description', t.description ?? ''), { name: 'description', wide: true }),
       categoryField, fromField, toField,
       field('Note (facoltative)', textArea('notes', t.notes ?? ''), { name: 'notes', wide: true }),
-      h('p', { class: 'hint wide' }, 'Il movimento entra nello storico e nelle statistiche; i saldi dei conti restano quelli che dichiari tu.'),
+      h('p', { class: 'hint wide' }, 'Il movimento entra nello storico e nelle statistiche e aggiorna il saldo del conto, se è datato dopo l\'ultimo saldo inserito.'),
     ],
     async onSubmit(form, { keepOpen }) {
       const el = form.elements;

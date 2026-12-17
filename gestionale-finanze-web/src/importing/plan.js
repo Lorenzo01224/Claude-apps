@@ -3,7 +3,7 @@
  *
  * Per ogni riga del file decide una proposta (entrata, uscita, trasferimento,
  * operazione su titoli) e cerca i possibili doppioni tra i movimenti già presenti.
- * L'utente sceglie poi cosa tenere; i saldi dei conti non vengono mai toccati.
+ * L'utente sceglie poi cosa tenere; le rilevazioni dei saldi non vengono mai toccate.
  */
 import { DEFAULT_CATEGORIES, AUTO_ACCOUNTS } from '../core/constants.js';
 import { compact, abiOf, BANKS_BY_ABI } from './common.js';
